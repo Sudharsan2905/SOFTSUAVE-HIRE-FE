@@ -50,6 +50,11 @@ const CandidateDashboard = lazy(() =>
   }))
 );
 const CandidateLoginPage = lazy(() => import("@/features/candidate/pages/CandidateLoginPage"));
+const AuthHeroLayout = lazy(() =>
+  import("@/features/candidate/pages/CandidateLoginPage").then((m) => ({
+    default: m.AuthHeroLayout,
+  }))
+);
 const RegisterPage = lazy(() => import("@/features/candidate/pages/RegisterPage"));
 const InstructionsPage = lazy(() => import("@/features/candidate/pages/InstructionsPage"));
 const InterviewPage = lazy(() => import("@/features/candidate/pages/InterviewPage"));
@@ -68,8 +73,11 @@ export default function App() {
     <Suspense fallback={<Loading />}>
       <Routes>
         {/* Public candidate routes */}
-        <Route path={ROUTES.CANDIDATE.LOGIN} element={<CandidateLoginPage />} />
-        <Route path={ROUTES.CANDIDATE.REGISTER} element={<RegisterPage />} />
+        {/* Login and Register share one layout, so the hero background stays put between them */}
+        <Route element={<AuthHeroLayout />}>
+          <Route path={ROUTES.CANDIDATE.LOGIN} element={<CandidateLoginPage />} />
+          <Route path={ROUTES.CANDIDATE.REGISTER} element={<RegisterPage />} />
+        </Route>
         <Route path={ROUTES.CANDIDATE.DASHBOARD} element={<CandidateDashboard />} />
 
         {/* Assessment flow — entry is public, protected pages require candidate auth */}

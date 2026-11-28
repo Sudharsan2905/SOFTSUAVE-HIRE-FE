@@ -45,8 +45,8 @@ beforeEach(() => {
 describe("CandidateLoginPage", () => {
   it("renders username and password inputs", () => {
     renderWithProviders(<CandidateLoginPage />);
-    expect(screen.getByPlaceholderText("Username")).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("Password")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Enter your email address")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Enter your password")).toBeInTheDocument();
   });
 
   it("renders a login button", () => {
@@ -69,7 +69,10 @@ describe("CandidateLoginPage", () => {
 
   it("shows password validation error when only email filled", async () => {
     renderWithProviders(<CandidateLoginPage />);
-    await userEvent.type(screen.getByPlaceholderText("Username"), "user@example.com");
+    await userEvent.type(
+      screen.getByPlaceholderText("Enter your email address"),
+      "user@example.com"
+    );
     await userEvent.click(screen.getByRole("button", { name: /login now/i }));
     await waitFor(() => {
       expect(screen.getByText(/password is required/i)).toBeInTheDocument();
@@ -78,7 +81,7 @@ describe("CandidateLoginPage", () => {
 
   it("toggles password visibility", async () => {
     renderWithProviders(<CandidateLoginPage />);
-    const input = screen.getByPlaceholderText("Password");
+    const input = screen.getByPlaceholderText("Enter your password");
     expect(input).toHaveAttribute("type", "password");
     const toggle = screen.getByRole("button", { name: /show password/i });
     await userEvent.click(toggle);
@@ -96,8 +99,11 @@ describe("CandidateLoginPage", () => {
       },
     });
     renderWithProviders(<CandidateLoginPage />);
-    await userEvent.type(screen.getByPlaceholderText("Username"), "user@example.com");
-    await userEvent.type(screen.getByPlaceholderText("Password"), "Password1!");
+    await userEvent.type(
+      screen.getByPlaceholderText("Enter your email address"),
+      "user@example.com"
+    );
+    await userEvent.type(screen.getByPlaceholderText("Enter your password"), "Password1!");
     await userEvent.click(screen.getByRole("button", { name: /login now/i }));
     await waitFor(() => expect(mockPost).toHaveBeenCalled());
   });
