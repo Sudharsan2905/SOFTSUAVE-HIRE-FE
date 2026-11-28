@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import * as THREE from "three";
 
@@ -261,15 +261,34 @@ const SCENE_STYLE: CSSProperties = {
   overflow: "hidden",
 };
 
+const DESKTOP_QUERY = "(min-width: 1025px)";
+
+/**
+ * The animation is desktop-only (below 1024px the layout stacks and the photo's subject moves).
+ * The breakpoint is tracked live, so resizing across it mounts or removes the scene without a
+ * page refresh.
+ */
 export default function HeroScene() {
+  const [desktop, setDesktop] = useState(() => window.matchMedia?.(DESKTOP_QUERY).matches ?? true);
+
+  useEffect(() => {
+    const mq = window.matchMedia?.(DESKTOP_QUERY);
+    if (!mq) return;
+    const onChange = () => setDesktop(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  return desktop ? <HeroSceneCanvas /> : null;
+}
+
+function HeroSceneCanvas() {
   const hostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-
-    // the animation is desktop-only (the layout hides the hero photo's subject on small screens)
-    if (window.matchMedia?.("(max-width: 1024px)").matches) return;
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -355,6 +374,11 @@ export default function HeroScene() {
       const w = host.clientWidth || window.innerWidth;
       const h = host.clientHeight || window.innerHeight;
       const vh = window.innerHeight;
+      // Re-read the pixel density every time (browser zoom or another monitor changes it), and
+      // scale the strand/spark point sizes with the window height, like the photo and the ring.
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      renderer.setPixelRatio(dpr);
+      uniforms.uPR.value = dpr * Math.min(1.5, Math.max(0.6, vh / 810));
       renderer.setSize(w, h, false);
       renderer.domElement.style.width = "100%";
       renderer.domElement.style.height = "100%";
@@ -367,11 +391,13 @@ export default function HeroScene() {
       geom.w = w;
       geom.cx = BOY_X * w;
       geom.cy = RING_Y * vh;
-      geom.rx = 0.155 * w;
-      geom.ry = 0.046 * w;
+      // The photo (and so the boy) is sized from the viewport height, so the ring and cards scale
+      // with height too; sizing them from the width let them drift off him on narrower windows.
+      geom.rx = 0.32 * vh; // just wide enough that cards pass clear of his arms and hands
+      geom.ry = 0.09 * vh;
       geom.boyX = BOY_X * w;
-      geom.boyHalf = 0.062 * w;
-      geom.cardW = Math.min(170, Math.max(92, 0.078 * w));
+      geom.boyHalf = 0.12 * vh;
+      geom.cardW = 0.125 * vh;
 
       uniforms.uCenter.value.set(geom.cx, geom.cy);
       uniforms.uRx.value = geom.rx;
@@ -380,11 +406,15 @@ export default function HeroScene() {
       uniforms.uBoyHalf.value = geom.boyHalf;
     };
     resize();
-    const ro = new ResizeObserver(() => {
+    const onResize = () => {
       resize();
       if (reduceMotion) frame();
-    });
+    };
+    // The container can keep its size while the window changes (the page has a minimum height),
+    // yet the ring is sized from the window height, so listen to both.
+    const ro = new ResizeObserver(onResize);
     ro.observe(host);
+    window.addEventListener("resize", onResize);
 
     const smoothstep = (a: number, b: number, x: number) => {
       const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -458,6 +488,7 @@ export default function HeroScene() {
       running = false;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      window.removeEventListener("resize", onResize);
       document.removeEventListener("visibilitychange", onVisibility);
       for (const pts of [strands, sparks]) {
         pts.geometry.dispose();

@@ -17,10 +17,26 @@ import { ROUTES } from "@/constants/routes";
 import { API_ENDPOINTS } from "@/constants/api";
 import { candidateLoginSchema, CandidateLoginForm } from "@/features/auth/constants";
 
-// Three.js is heavy: load it after first paint so the form is interactive immediately.
-const HeroScene = lazy(() => import("../components/HeroScene"));
+// Three.js is heavy, so it is a separate chunk (the form never waits for it). The import starts as
+// soon as this module loads, not when the layout first renders, so it downloads in parallel with
+// the photo instead of after it.
+const heroScenePromise = import("../components/HeroScene");
+const HeroScene = lazy(() => heroScenePromise);
 
 const HERO_SRC = "/candidate/login.webp";
+
+// Warm the browser cache for the photo and the four cards used by the scene.
+if (typeof Image !== "undefined") {
+  [
+    HERO_SRC,
+    "/candidate/cards/assessment.webp",
+    "/candidate/cards/select.webp",
+    "/candidate/cards/growth.webp",
+    "/candidate/cards/success.webp",
+  ].forEach((src) => {
+    new Image().src = src;
+  });
+}
 
 function GoogleIcon() {
   return (
@@ -218,7 +234,7 @@ export function AuthHeroLayout() {
   const { pathname } = useLocation();
   const wide = pathname === ROUTES.CANDIDATE.REGISTER;
 
-  // Pointer parallax for the CSS layers (the Three.js scene is positioned from the same anchor).
+  // Pointer parallax; the photo and the animation layer both read these variables.
   const handleMouseMove = (e: ReactMouseEvent<HTMLDivElement>) => {
     const el = pageRef.current;
     if (!el) return;
@@ -244,9 +260,11 @@ export function AuthHeroLayout() {
         </div>
         <div className={styles.scrim} />
       </div>
-      <Suspense fallback={null}>
-        <HeroScene />
-      </Suspense>
+      <div className={styles.sceneSync} aria-hidden="true">
+        <Suspense fallback={null}>
+          <HeroScene />
+        </Suspense>
+      </div>
 
       <main className={`${styles.content} ${wide ? styles.contentWide : ""}`}>
         <section className={styles.cardCol}>
