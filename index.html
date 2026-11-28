@@ -9,6 +9,17 @@
         document.documentElement.style.setProperty('--sidebar-width', w + 'px');
       } catch(e) {}
     </script>
+    <script>
+      // On the candidate login/register routes, start fetching the hero photo immediately, before
+      // the JS bundle has even loaded. Other routes are unaffected.
+      if (/^\/candidate\/(login|register)\/?$/.test(location.pathname)) {
+        var l = document.createElement('link');
+        l.rel = 'preload';
+        l.as = 'image';
+        l.href = '/candidate/login.webp';
+        document.head.appendChild(l);
+      }
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Talentia - Enterprise Interview Platform" />

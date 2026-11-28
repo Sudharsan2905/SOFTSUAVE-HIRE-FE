@@ -398,6 +398,20 @@
   }
 }
 
+/*
+ * The same motion for the animation layer (ring and cards), so it stays locked to the boy.
+ * The photo's % translate is relative to its own box (205.7vh x 114.8vh), so here it is written in
+ * the equivalent vh; the origin is the photo's 62% 62% point in page coordinates.
+ */
+@keyframes slowKenBurnsScene {
+  from {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.05) translate3d(-2.468vh, -0.918vh, 0);
+  }
+}
+
 /* ---- Page ---- */
 .page {
   --px: 0;
@@ -470,6 +484,20 @@
   top: 0;
   right: calc(100% - 1px); /* 1px overlap hides the hairline seam where the two copies meet */
   transform: scaleX(-1);
+}
+
+/* Wraps the Three.js layer and moves exactly like .heroWrap (zoom, pan, mouse parallax). Origin =
+   the photo's 62% 62% point in page coordinates: left 72vw - 101.6vh + 0.62 * 205.7vh, top
+   11.5vh + 0.62 * 114.8vh. */
+.sceneSync {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  transform-origin: calc(72vw + 25.9vh) 82.7vh;
+  translate: calc(var(--px) * -10px) calc(var(--py) * -5px);
+  transition: translate 0.3s ease-out;
+  animation: slowKenBurnsScene 20s ease-in-out 1.4s infinite alternate;
 }
 
 /* Gentle violet shade on the left so the white copy stays readable; the photo keeps its colours. */
@@ -598,6 +626,7 @@
 @media (prefers-reduced-motion: reduce) {
   .infoCol,
   .heroWrap,
+  .sceneSync,
   .headlineAccent {
     animation: none;
     transition: none;
