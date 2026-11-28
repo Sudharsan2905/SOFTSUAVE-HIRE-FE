@@ -42,9 +42,13 @@ vi.mock("@/features/candidate/pages/AssessmentEntryPage", () => ({
   default: () => <div data-testid="entry-page">Entry</div>,
   CandidateDashboard: () => <div data-testid="candidate-dashboard">Dashboard</div>,
 }));
-vi.mock("@/features/candidate/pages/CandidateLoginPage", () => ({
-  default: () => <div data-testid="candidate-login-page">Candidate Login</div>,
-}));
+vi.mock("@/features/candidate/pages/CandidateLoginPage", async () => {
+  const { Outlet } = await import("react-router-dom");
+  return {
+    default: () => <div data-testid="candidate-login-page">Candidate Login</div>,
+    AuthHeroLayout: () => <Outlet />,
+  };
+});
 vi.mock("@/features/candidate/pages/RegisterPage", () => ({
   default: () => <div data-testid="register-page">Register</div>,
 }));

@@ -1,79 +1,67 @@
-@keyframes fadeUp {
-  from { opacity: 0; transform: translateY(22px); }
-  to   { opacity: 1; transform: translateY(0); }
+@keyframes floatY {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
 }
 
-@keyframes fadeInScale {
-  from { opacity: 0; transform: scale(1.06); }
-  to   { opacity: 1; transform: scale(1); }
-}
-
-/* ---- Page layout ---- */
-.pageContainer {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  width: 100%;
-  height: 100vh;
-}
-
-/* ---- Left: Form Section ---- */
-.formSection {
-  background: #fffdfb;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 40px 20px;
-  position: relative;
-}
-
-.formSection::before {
-  content: '';
-  position: absolute;
-  top: 20px;
-  left: 20px;
-  width: 100px;
-  height: 100px;
-  background-image: radial-gradient(circle, #ff6b35 2px, transparent 2px);
-  background-size: 15px 15px;
-  opacity: 0.15;
-  pointer-events: none;
-}
-
-.formWrapper {
-  width: 100%;
-  max-width: 400px;
-  animation: fadeUp 0.7s ease both;
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .logo {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 36px;
+  gap: 2px;
   text-align: center;
 }
 
 .logoIcon {
-  margin-bottom: 8px;
+  margin-bottom: 4px;
+  animation: floatY 5s ease-in-out infinite;
+  filter: drop-shadow(0 6px 14px rgba(239, 68, 68, 0.3));
 }
 
 .appName {
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -0.5px;
-  color: #1a1a1a;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+  color: #0f172a;
 }
 
 .tagline {
-  display: inline-block;
-  background: rgba(255, 107, 53, 0.12);
-  color: #1a1a1a;
-  padding: 5px 16px;
-  border-radius: 20px;
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+
+.greeting {
+  text-align: center;
+}
+
+.welcome {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: #0f172a;
+}
+
+.welcomeAccent {
+  color: #2563eb;
+}
+
+.welcomeSub {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: #64748b;
 }
 
 .form {
@@ -82,7 +70,7 @@
 }
 
 .formGroup {
-  margin-bottom: 20px;
+  margin-bottom: 14px;
 }
 
 .inputWrapper {
@@ -93,115 +81,137 @@
 
 .inputIcon {
   position: absolute;
-  left: 14px;
+  left: 15px;
   display: flex;
-  color: #999;
+  color: #475569;
   pointer-events: none;
 }
 
 .input {
   width: 100%;
-  padding: 12px 16px 12px 42px;
-  border: 1px solid #d8d8d8;
-  border-radius: 8px;
-  font-size: 14px;
+  padding: 13px 16px 13px 44px;
+  border: 1px solid rgba(203, 213, 225, 0.8);
+  border-radius: 14px;
+  font-size: 13.5px;
   font-family: inherit;
-  background: white;
-  color: #333;
-  transition: all 0.3s;
+  background: rgba(255, 255, 255, 0.9);
+  color: #0f172a;
+  transition:
+    border-color 0.25s,
+    box-shadow 0.25s;
 }
 
 .input::placeholder {
-  color: #aaa;
+  color: #94a3b8;
 }
 
 .input:focus {
   outline: none;
-  border-color: #ff6b35;
-  box-shadow: 0 0 0 3px rgba(255, 107, 53, 0.1);
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
 }
 
 .inputPassword {
-  padding-right: 42px;
+  padding-right: 46px;
 }
 
 .togglePassword {
   position: absolute;
-  right: 14px;
-  background: none;
-  border: none;
-  color: #999;
-  cursor: pointer;
-  padding: 0;
+  right: 12px;
   display: flex;
-  align-items: center;
+  padding: 6px;
+  color: #475569;
+  border-radius: 8px;
   transition: color 0.2s;
 }
 
 .togglePassword:hover {
-  color: #ff6b35;
+  color: #2563eb;
 }
 
 .error {
+  margin-top: 5px;
   font-size: 12px;
   color: #dc2626;
-  margin-top: 5px;
 }
 
 .loginBtn {
-  width: 100%;
-  padding: 13px;
-  background: linear-gradient(135deg, #ff6b35 0%, #e84a1a 100%);
-  border: none;
-  border-radius: 8px;
-  color: #ffffff;
-  font-size: 15px;
-  font-weight: 700;
-  font-family: inherit;
-  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   margin-top: 8px;
-  box-shadow: 0 8px 20px rgba(176, 64, 16, 0.35);
-  transition: all 0.3s;
+  padding: 13px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  font-family: inherit;
+  color: #fff;
+  background: linear-gradient(90deg, #ff9a44, #fc6076);
+  box-shadow: 0 10px 26px rgba(252, 96, 118, 0.4);
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
 }
 
 .loginBtn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 24px rgba(176, 64, 16, 0.5);
+  transform: scale(1.02);
+  box-shadow: 0 14px 32px rgba(252, 96, 118, 0.5);
+}
+
+.loginBtn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .loginBtn:disabled {
-  opacity: 0.65;
+  opacity: 0.8;
   cursor: not-allowed;
 }
 
-/* ---- Divider ---- */
+.arrow {
+  transition: transform 0.2s;
+}
+
+.loginBtn:hover:not(:disabled) .arrow {
+  transform: translateX(4px);
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+.alt {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .divider {
   display: flex;
   align-items: center;
   gap: 12px;
-  text-align: center;
-  font-size: 13px;
-  color: #999;
-  margin: 24px 0 16px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
 }
 
 .divider::before,
 .divider::after {
-  content: '';
+  content: "";
   flex: 1;
   height: 1px;
-  background: #e5e5e5;
+  background: rgba(148, 163, 184, 0.35);
 }
 
-.divider strong {
-  color: #555;
-}
-
-/* ---- Google login overlay ---- */
 .socialWrap {
   position: relative;
-  height: 48px;
-  overflow: hidden;
+  display: flex;
+  justify-content: center;
 }
 
 .socialBtn {
@@ -210,154 +220,386 @@
   justify-content: center;
   gap: 10px;
   width: 100%;
-  height: 48px;
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
-  background: #ffffff;
-  font-size: 14px;
+  padding: 11px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 600;
   font-family: inherit;
-  color: #444;
-  cursor: pointer;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  color: #334155;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  transition: background 0.2s;
 }
 
-.socialBtn strong {
-  color: #1c1c2e;
+.socialWrap:hover .socialBtn {
+  background: #f8fafc;
 }
 
+/* The real Google button sits invisibly over the styled one so clicks still work. */
 .googleOverlay {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 48px;
-  max-height: 48px;
-  opacity: 0;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.001;
   overflow: hidden;
 }
 
-/* Force the GSI widget (nested divs + iframe) down to the 48px button size */
-.googleOverlay div,
-.googleOverlay iframe {
-  width: 100% !important;
-  height: 48px !important;
-}
-
-/* ---- Footer ---- */
 .footer {
-  position: relative;
-  z-index: 5;
-  margin-top: 20px;
   text-align: center;
-  font-size: 13px;
-  color: #777;
+  font-size: 12px;
+  color: #64748b;
 }
 
 .link {
-  position: relative;
-  z-index: 5;
-  color: #ff6b35;
   font-weight: 600;
-  text-decoration: none;
+  color: #2563eb;
 }
 
 .link:hover {
   text-decoration: underline;
 }
 
-/* ---- Right: Image Section ---- */
-.featuresSection {
-  position: relative;
-  overflow: hidden;
+@media (prefers-reduced-motion: reduce) {
+  .logoIcon {
+    animation: none;
+  }
 }
 
-.heroImage {
+/* ======== Shared auth shell: the background, headline and glass card used by Login and Register ======== */
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulseGlow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 45px rgba(79, 70, 229, 0.45),
+      0 24px 70px rgba(8, 6, 50, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  50% {
+    box-shadow:
+      0 0 70px rgba(99, 102, 241, 0.72),
+      0 24px 70px rgba(8, 6, 50, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+}
+
+/* Glass card (tall, like the reference). Remounting it on a route change replays the fade-in. */
+.card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  height: 91vh;
+  min-height: 620px;
+  max-height: 900px;
+  padding: clamp(26px, 5vh, 46px) clamp(24px, 2.4vw, 36px) clamp(20px, 3.4vh, 30px);
+  border-radius: 28px;
+  background: rgba(238, 242, 255, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  animation:
+    fadeUp 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    pulseGlow 4.5s ease-in-out 0.8s infinite;
+
+  /* Light-theme tokens read by the shared Input / Select / DatePicker components. */
+  --bg-surface: #ffffff;
+  --border-default: #cbd5e1;
+  --border-strong: #94a3b8;
+  --text-primary: #0f172a; /* typed text and values: near black */
+  --text-secondary: #1e293b; /* field labels */
+  --text-tertiary: #64748b; /* placeholders and icons: still readable */
+  --bg-muted: #e8e6f4;
+  --bg-hover: #ece8f7;
+  --bg-active: rgba(243, 30, 70, 0.08);
+  --radius-md: 10px;
+  --primary-50: #fef2f2;
+  --primary-100: #fee2e2;
+  --primary-400: #fb8072;
+  --primary-500: #fb4d3d;
+  --primary-600: #f31e46;
+  --primary-700: #dc2626;
+}
+
+@media (max-width: 1024px) {
+  .card {
+    max-width: 480px;
+    height: auto;
+    min-height: 0;
+    gap: 22px;
+  }
+}
+
+@media (max-width: 560px) {
+  .card {
+    padding: 28px 22px 24px;
+    border-radius: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
+}
+
+@keyframes fadeInRight {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes gradientShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes heroIn {
+  from {
+    opacity: 0;
+    filter: brightness(0.5);
+  }
+  to {
+    opacity: 1;
+    filter: brightness(1);
+  }
+}
+
+/* gentle 1.0 -> 1.05 push-in with a slight pan so the scene feels alive */
+@keyframes slowKenBurns {
+  from {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.05) translate3d(-1.2%, -0.8%, 0);
+  }
+}
+
+/* ---- Page ---- */
+.page {
+  --px: 0;
+  --py: 0;
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  overflow-x: hidden;
+  color: #fff;
+  /* shows while the scene loads, or when WebGL is unavailable */
+  background: linear-gradient(180deg, #2a1456 0%, #6a2f8f 55%, #c4577a 100%);
+}
+
+/* ---- Backdrop: the photo in its original colours, with a soft scrim for legibility ---- */
+.backdrop {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: cover;
-  user-select: none;
-  -webkit-user-drag: none;
-  pointer-events: none;
   z-index: 0;
-  animation: fadeInScale 1s ease both;
-}
-
-.featuresSection::before {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 50%;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.85) 10%, rgba(0, 0, 0, 0.35) 39%, transparent 100%);
+  overflow: hidden;
   pointer-events: none;
-  z-index: 1;
+  isolation: isolate;
 }
 
-.imageCaption {
+/* Only the boy-free left third of the photo, stretched and blurred, so no silhouette shows through. */
+.backdropBlur {
   position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 28px 32px 32px;
-  pointer-events: none;
-  z-index: 2;
-  animation: fadeUp 0.8s 0.5s ease both;
+  inset: -6%;
+  background: url("/candidate/login.webp") 0% 50% / 330% 100% no-repeat;
+  filter: blur(34px) brightness(0.9);
 }
 
-.captionTitle {
-  font-size: 33px;
-  font-weight: 700;
-  color: #ffff;
-  margin: 0 0 10px;
-  line-height: 1.35;
+/*
+ * The sharp photo is sized from the viewport height and placed to match the reference frame:
+ * the boy (49% across the image, head 17% down) stands 72% across the screen with his head ~31%
+ * down and feet ~93% down. 114.8vh tall * (1376/768) = 205.7vh wide; he sits 0.494 * 205.7vh =
+ * 101.6vh from its left edge. Other layers (ring, cards) are positioned relative to that 72vw.
+ * The mirrored copy hangs off the photo's left edge, so the area left of the card is real skyline.
+ */
+.heroWrap {
+  position: absolute;
+  top: 11.5vh;
+  height: 114.8vh;
+  left: calc(72vw - 101.6vh);
+  transform-origin: 62% 62%;
+  translate: calc(var(--px) * -10px) calc(var(--py) * -5px);
+  transition: translate 0.3s ease-out;
+  animation:
+    heroIn 1.4s ease both,
+    slowKenBurns 20s ease-in-out 1.4s infinite alternate;
+  user-select: none;
 }
 
-.captionHighlight {
-  background: linear-gradient(90deg, #4f6ef7 0%, #9b59f5 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+/* The top fade is applied per image: a mask on the wrapper would clip the mirrored copy
+   hanging outside its box. */
+.hero,
+.heroMirror {
+  height: 100%;
+  width: auto;
+  max-width: none;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 24%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 24%);
 }
 
-.captionAccent {
+.hero {
   display: block;
-  width: 10em;
-  height: 3px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, #4f6ef7, #9b59f5);
-  margin-bottom: 12px;
 }
 
-.captionSub {
-  font-size: 14px;
-  color: lightgray;
-  margin: 0;
-  line-height: 1.6;
+.heroMirror {
+  position: absolute;
+  top: 0;
+  right: calc(100% - 1px); /* 1px overlap hides the hairline seam where the two copies meet */
+  transform: scaleX(-1);
+}
+
+/* Gentle violet shade on the left so the white copy stays readable; the photo keeps its colours. */
+.scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(20, 10, 60, 0.45) 0%,
+      rgba(32, 14, 84, 0.3) 34%,
+      rgba(32, 14, 84, 0.12) 56%,
+      transparent 74%
+    ),
+    linear-gradient(180deg, rgba(20, 10, 60, 0.4) 0%, transparent 40%);
+}
+
+/* ---- Layout ---- */
+.content {
+  --card-w: clamp(340px, 29vw, 420px);
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: var(--card-w) 1fr;
+  align-items: center;
+  column-gap: clamp(24px, 4vw, 72px);
+  min-height: 100vh;
+  /* left padding pushes the card to the right, away from the screen edge */
+  padding: 0 clamp(16px, 2vw, 40px) 0 calc(clamp(16px, 2vw, 40px) + 13vw);
+}
+
+/* the Register form is wider (two-column rows) */
+.contentWide {
+  --card-w: clamp(380px, 33vw, 500px);
+}
+
+.cardCol {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+}
+
+/* ---- Hero copy ---- */
+/* The copy sits at the top, centred over the boy (who stands 72vw across, a little right of 74vw). */
+.infoCol {
+  position: absolute;
+  top: 6vh;
+  width: min(36vw, 560px);
+  left: calc(74vw - min(18vw, 280px));
+  text-align: center;
+  animation: fadeInRight 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s both;
+}
+
+.headline {
+  display: block;
+  font-size: clamp(1.9rem, 3.2vw, 3.2rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: #fff;
+  text-shadow: 0 4px 30px rgba(10, 8, 60, 0.45);
+}
+
+.headlineAccent {
+  display: inline-block;
+  background: linear-gradient(90deg, #38bdf8, #818cf8, #a855f7, #38bdf8);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: gradientShift 5s linear infinite alternate;
+}
+
+.pitch {
+  margin: clamp(10px, 2vh, 18px) auto 0;
+  max-width: min(30vw, 440px);
+  font-size: clamp(13px, 1vw, 16px);
+  line-height: 1.65;
+  color: rgba(226, 232, 240, 0.92);
+  text-shadow: 0 2px 14px rgba(10, 6, 50, 0.8);
 }
 
 /* ---- Responsive ---- */
 @media (max-width: 1024px) {
-  .pageContainer {
+  .content,
+  .contentWide {
     grid-template-columns: 1fr;
-    height: auto;
+    justify-items: center;
+    row-gap: 36px;
+    padding: 32px 16px 56px;
+    align-content: center;
   }
-  .formSection {
-    min-height: 100vh;
+
+  .cardCol {
+    width: 100%;
+    justify-content: center;
   }
-  .featuresSection {
-    min-height: 60vh;
+
+  .infoCol {
+    position: static;
+    width: auto;
+    text-align: center;
+    max-width: 560px;
+  }
+  .headline {
+    font-size: clamp(2rem, 6vw, 3rem);
+  }
+  .pitch {
+    max-width: 420px;
+    margin-left: auto;
+    margin-right: auto;
+    font-size: 14px;
+  }
+
+  .heroWrap {
+    left: calc(50vw - 101.6vh);
   }
 }
 
-@media (max-width: 768px) {
-  .featuresSection {
+@media (max-width: 560px) {
+  .infoCol {
     display: none;
   }
-  .formSection {
-    min-height: 100vh;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .infoCol,
+  .heroWrap,
+  .headlineAccent {
+    animation: none;
+    transition: none;
   }
 }

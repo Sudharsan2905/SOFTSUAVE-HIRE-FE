@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { lazy, Suspense, useRef, useState } from "react";
+import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
+import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { GoogleLogin } from "@react-oauth/google";
@@ -8,13 +9,18 @@ import styles from "./CandidateLoginPage.module.css";
 import { useAppDispatch } from "@/store";
 import { candidateLogin, setAuthData } from "@/store/slices/authSlice";
 import { api, extractApiErrorMessage } from "@/utils/api";
-import { IconUser, IconLock, IconEye, IconEyeOff } from "@/assets/icons";
+import { IconMail, IconLock, IconEye, IconEyeOff, IconArrowRight } from "@/assets/icons";
 import { Tooltip } from "@/components/ui/Tooltip";
 import logoUrl from "@/assets/favicon.svg";
 import toast from "react-hot-toast";
 import { ROUTES } from "@/constants/routes";
 import { API_ENDPOINTS } from "@/constants/api";
 import { candidateLoginSchema, CandidateLoginForm } from "@/features/auth/constants";
+
+// Three.js is heavy: load it after first paint so the form is interactive immediately.
+const HeroScene = lazy(() => import("../components/HeroScene"));
+
+const HERO_SRC = "/candidate/login.webp";
 
 function GoogleIcon() {
   return (
@@ -94,122 +100,171 @@ export default function CandidateLoginPage() {
   };
 
   return (
-    <div className={styles.pageContainer}>
-      {/* Left side - Form */}
-      <div className={styles.formSection}>
-        <div className={styles.formWrapper}>
-          <div className={styles.logo}>
-            <img
-              src={logoUrl}
-              width="48"
-              height="48"
-              alt="Talentia"
-              className={styles.logoIcon}
+    <AuthCard>
+      <div className={styles.logo}>
+        <img src={logoUrl} width="52" height="52" alt="Talentia" className={styles.logoIcon} />
+        <h1 className={styles.appName}>Talentia</h1>
+        <span className={styles.tagline}>Candidate Portal</span>
+      </div>
+
+      <div className={styles.greeting}>
+        <h2 className={styles.welcome}>
+          Welcome <span className={styles.welcomeAccent}>Back!</span>
+        </h2>
+        <p className={styles.welcomeSub}>Sign in to continue your journey.</p>
+      </div>
+
+      <form onSubmit={handleSubmit(onSubmit)} className={styles.form}>
+        <div className={styles.formGroup}>
+          <div className={styles.inputWrapper}>
+            <span className={styles.inputIcon}>
+              <IconMail size={17} />
+            </span>
+            <input
+              className={styles.input}
+              type="email"
+              placeholder="Enter your email address"
+              autoComplete="email"
+              {...register("email")}
             />
-            <h1 className={styles.appName}>Talentia</h1>
-            <span className={styles.tagline}>Candidate Portal</span>
           </div>
+          {errors.email && <p className={styles.error}>{errors.email.message}</p>}
+        </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} className={styles.form}>
-            <div className={styles.formGroup}>
-              <div className={styles.inputWrapper}>
-                <span className={styles.inputIcon}>
-                  <IconUser size={18} />
-                </span>
-                <input
-                  className={styles.input}
-                  type="email"
-                  placeholder="Email or Username"
-                  autoComplete="email"
-                  {...register("email")}
-                />
-              </div>
-              {errors.email && <p className={styles.error}>{errors.email.message}</p>}
-            </div>
-
-            <div className={styles.formGroup}>
-              <div className={styles.inputWrapper}>
-                <span className={styles.inputIcon}>
-                  <IconLock size={18} />
-                </span>
-                <input
-                  className={`${styles.input} ${styles.inputPassword}`}
-                  type={showPass ? "text" : "password"}
-                  placeholder="Password"
-                  autoComplete="current-password"
-                  {...register("password")}
-                />
-                <Tooltip content={showPass ? "Hide password" : "Show password"}>
-                  <button
-                    type="button"
-                    className={styles.togglePassword}
-                    onClick={() => setShowPass((p) => !p)}
-                    aria-label={showPass ? "Hide password" : "Show password"}
-                  >
-                    {showPass ? <IconEyeOff size={16} /> : <IconEye size={16} />}
-                  </button>
-                </Tooltip>
-              </div>
-              {errors.password && <p className={styles.error}>{errors.password.message}</p>}
-            </div>
-
-            {errors.root && <p className={styles.error}>{errors.root.message}</p>}
-
-            <button type="submit" className={styles.loginBtn} disabled={isSubmitting}>
-              {isSubmitting ? "Signing in..." : "Login Now"}
-            </button>
-          </form>
-
-          <p className={styles.divider}>
-            <strong>Login</strong> with Others
-          </p>
-
-          <div className={styles.socialWrap}>
-            <button type="button" className={styles.socialBtn} tabIndex={-1}>
-              <GoogleIcon />
-              <span>
-                Login with <strong>google</strong>
-              </span>
-            </button>
-            <div className={styles.googleOverlay}>
-              <GoogleLogin
-                onSuccess={handleGoogleLogin}
-                onError={() => undefined}
-                width="320"
-                text="continue_with"
-                shape="rectangular"
-              />
-            </div>
+        <div className={styles.formGroup}>
+          <div className={styles.inputWrapper}>
+            <span className={styles.inputIcon}>
+              <IconLock size={17} />
+            </span>
+            <input
+              className={`${styles.input} ${styles.inputPassword}`}
+              type={showPass ? "text" : "password"}
+              placeholder="Enter your password"
+              autoComplete="current-password"
+              {...register("password")}
+            />
+            <Tooltip content={showPass ? "Hide password" : "Show password"}>
+              <button
+                type="button"
+                className={styles.togglePassword}
+                onClick={() => setShowPass((p) => !p)}
+                aria-label={showPass ? "Hide password" : "Show password"}
+              >
+                {showPass ? <IconEyeOff size={16} /> : <IconEye size={16} />}
+              </button>
+            </Tooltip>
           </div>
+          {errors.password && <p className={styles.error}>{errors.password.message}</p>}
+        </div>
 
-          <p className={styles.footer}>
-            Don't have an account?{" "}
-            <Link to={registerPath} className={styles.link}>
-              Register here
-            </Link>
-          </p>
+        {errors.root && <p className={styles.error}>{errors.root.message}</p>}
+
+        <button type="submit" className={styles.loginBtn} disabled={isSubmitting}>
+          {isSubmitting ? (
+            <>
+              <span className={styles.spinner} aria-hidden="true" /> Signing in...
+            </>
+          ) : (
+            <>
+              Login Now <IconArrowRight size={16} className={styles.arrow} />
+            </>
+          )}
+        </button>
+      </form>
+
+      <div className={styles.alt}>
+        <p className={styles.divider}>
+          <span>OR</span>
+        </p>
+
+        <div className={styles.socialWrap}>
+          <button type="button" className={styles.socialBtn} tabIndex={-1}>
+            <GoogleIcon />
+            <span>Continue with Google</span>
+          </button>
+          <div className={styles.googleOverlay}>
+            <GoogleLogin
+              onSuccess={handleGoogleLogin}
+              onError={() => undefined}
+              width="320"
+              text="continue_with"
+              shape="rectangular"
+            />
+          </div>
         </div>
       </div>
 
-      {/* Right side - Image only */}
-      <div className={styles.featuresSection}>
-        <img
-          src="/candidate/login.webp"
-          alt="Candidate Login"
-          className={styles.heroImage}
-          onContextMenu={(e) => e.preventDefault()}
-          draggable={false}
-        />
-        <div className={styles.imageCaption}>
-          <p className={styles.captionTitle}>
-            Welcome Back, <span className={styles.captionHighlight}>Candidate</span>
-          </p>
-          <span className={styles.captionAccent} />
-          <p className={styles.captionSub}>
-            Access your assessment portal securely and continue your hiring journey with confidence.
-          </p>
+      <p className={styles.footer}>
+        Don't have an account?{" "}
+        <Link to={registerPath} className={styles.link}>
+          Register here
+        </Link>
+      </p>
+    </AuthCard>
+  );
+}
+
+/** The frosted glass card shared by the candidate Login and Register pages. */
+export function AuthCard({ children }: Readonly<{ children: ReactNode }>) {
+  return <div className={styles.card}>{children}</div>;
+}
+
+/**
+ * Shared shell for the candidate Login and Register pages: the hero photo, its animation and the
+ * headline stay mounted while only the glass card (the routed page) changes.
+ */
+export function AuthHeroLayout() {
+  const pageRef = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+  const wide = pathname === ROUTES.CANDIDATE.REGISTER;
+
+  // Pointer parallax for the CSS layers (the Three.js scene is positioned from the same anchor).
+  const handleMouseMove = (e: ReactMouseEvent<HTMLDivElement>) => {
+    const el = pageRef.current;
+    if (!el) return;
+    el.style.setProperty("--px", String((e.clientX / window.innerWidth) * 2 - 1));
+    el.style.setProperty("--py", String((e.clientY / window.innerHeight) * 2 - 1));
+  };
+
+  return (
+    <div className={styles.page} ref={pageRef} onMouseMove={handleMouseMove}>
+      <div className={styles.backdrop} aria-hidden="true">
+        {/* a blurred strip of the photo's left side fills any edge the sharp photo does not reach */}
+        <div className={styles.backdropBlur} />
+        <div className={styles.heroWrap}>
+          {/* mirrored copy continues the skyline to the left of the photo, seamlessly */}
+          <img src={HERO_SRC} alt="" className={styles.heroMirror} draggable={false} />
+          <img
+            src={HERO_SRC}
+            alt=""
+            className={styles.hero}
+            draggable={false}
+            onContextMenu={(e) => e.preventDefault()}
+          />
         </div>
+        <div className={styles.scrim} />
       </div>
+      <Suspense fallback={null}>
+        <HeroScene />
+      </Suspense>
+
+      <main className={`${styles.content} ${wide ? styles.contentWide : ""}`}>
+        <section className={styles.cardCol}>
+          <Outlet />
+        </section>
+
+        <section className={styles.infoCol}>
+          <h2 className={styles.headline}>
+            Your Next <span className={styles.headlineAccent}>Opportunity</span>
+            <br />
+            Starts Here
+          </h2>
+          <p className={styles.pitch}>
+            Showcase your skills, complete your assessments, and take the next step in your career
+            with Soft Suave.
+          </p>
+        </section>
+      </main>
     </div>
   );
 }
