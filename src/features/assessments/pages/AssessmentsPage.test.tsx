@@ -175,4 +175,53 @@ describe("AssessmentsPage", () => {
     });
     expect(screen.getByRole("status")).toBeInTheDocument();
   });
+
+  describe("dashboard counts load in the background", () => {
+    const renderPage = () =>
+      renderWithProviders(<AssessmentsPage />, {
+        preloadedState: {
+          auth: makeAuthState({ user: makeAdminUser(), isAuthenticated: true }),
+          workspace: { activeWorkspace: ws, workspaces: [ws] },
+        },
+      });
+
+    it("does not request the stats until the assessments list has loaded", async () => {
+      let resolveList: (v: unknown) => void = () => undefined;
+      mockGet.mockImplementation((url: string) =>
+        url.endsWith("/stats")
+          ? Promise.resolve({ data: { data: { total: 7 } } })
+          : new Promise((r) => (resolveList = r))
+      );
+      renderPage();
+      await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(1));
+      expect(mockGet.mock.calls[0][0]).not.toContain("/stats");
+
+      resolveList(makeAssessmentsResponse());
+      await waitFor(() =>
+        expect(mockGet.mock.calls.some((c) => (c[0] as string).endsWith("/stats"))).toBe(true)
+      );
+    });
+
+    it("shows the list even while the stats request is still pending", async () => {
+      mockGet.mockImplementation((url: string) =>
+        url.endsWith("/stats")
+          ? new Promise(() => undefined) // never resolves
+          : Promise.resolve(makeAssessmentsResponse([{ id: "a1", name: "Alpha Test" }]))
+      );
+      renderPage();
+      expect(await screen.findByText("Alpha Test")).toBeInTheDocument();
+      // counts show a placeholder rather than a misleading 0
+      expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+    });
+
+    it("fills in the counts once the stats arrive", async () => {
+      mockGet.mockImplementation((url: string) =>
+        url.endsWith("/stats")
+          ? Promise.resolve({ data: { data: { total: 42, active_now: 3 } } })
+          : Promise.resolve(makeAssessmentsResponse())
+      );
+      renderPage();
+      expect(await screen.findByText("42", {}, { timeout: 3000 })).toBeInTheDocument();
+    });
+  });
 });

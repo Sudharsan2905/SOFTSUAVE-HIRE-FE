@@ -14,6 +14,7 @@ vi.mock("livekit-client", () => ({
 vi.mock("@/assets/icons", () => ({
   IconMaximize: () => <svg data-testid="icon-maximize" />,
   IconMinimize: () => <svg data-testid="icon-minimize" />,
+  IconClose: () => <svg data-testid="icon-close" />,
 }));
 
 // ── Spinner mock ─────────────────────────────────────────────────────────────

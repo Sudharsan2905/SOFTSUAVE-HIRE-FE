@@ -1,10 +1,7 @@
 /* ── Filters ── */
 .filters {
   display: grid;
-  grid-template-columns: minmax(220px, 1.4fr) minmax(160px, 0.8fr) minmax(170px, 0.9fr) minmax(
-      200px,
-      1fr
-    );
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 16px;
   align-items: start;
   padding: 18px 20px;

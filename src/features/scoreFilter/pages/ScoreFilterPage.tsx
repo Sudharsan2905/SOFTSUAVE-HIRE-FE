@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import writeXlsxFile from "write-excel-file/browser";
 import styles from "./ScoreFilterPage.module.css";
 import { Header } from "@/components/layout/Header";
+import { DateRangePicker, type DateRange } from "@/components/datetime/DateRangePicker";
 import { Input } from "@/components/ui/Input";
 import { MultiSelect } from "@/components/ui/MultiSelect";
 import { Pagination } from "@/components/ui/Pagination";
@@ -74,6 +75,7 @@ interface QueryState {
   search: string;
   sortBy: ScoreFilterSortBy;
   sortOrder: SortOrder;
+  dateRange: DateRange;
 }
 
 /** Query string shared by the table (`/score-filter`) and the export (`/score-filter/export`). */
@@ -85,6 +87,8 @@ function buildQuery(q: QueryState): URLSearchParams {
   if (q.search) params.set("search", q.search);
   params.set("sort_by", q.sortBy);
   params.set("sort_order", q.sortOrder);
+  if (q.dateRange.from) params.set("from_date", q.dateRange.from);
+  if (q.dateRange.to) params.set("to_date", q.dateRange.to);
   return params;
 }
 
@@ -101,6 +105,7 @@ export default function ScoreFilterPage() {
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState<ScoreFilterSortBy>("percentage");
   const [sortOrder, setSortOrder] = useState<SortOrder>("desc");
+  const [dateRange, setDateRange] = useState<DateRange>({ from: "", to: "" });
 
   // ── Results ─────────────────────────────────────────────────────────────────
   const [data, setData] = useState<ScoreFilterData | null>(null);
@@ -154,7 +159,16 @@ export default function ScoreFilterPage() {
   const selectionKey = selectedIds.join(",");
   useEffect(() => {
     reset();
-  }, [selectionKey, appliedPass, effectiveResult, debouncedSearch, sortBy, sortOrder, reset]);
+  }, [
+    selectionKey,
+    appliedPass,
+    effectiveResult,
+    debouncedSearch,
+    sortBy,
+    sortOrder,
+    dateRange,
+    reset,
+  ]);
 
   // ── Data fetching ───────────────────────────────────────────────────────────
   const fetchResults = useCallback(async () => {
@@ -173,6 +187,7 @@ export default function ScoreFilterPage() {
         search: debouncedSearch,
         sortBy,
         sortOrder,
+        dateRange,
       });
       params.set("page", String(page));
       params.set("page_size", String(pageSize));
@@ -195,6 +210,7 @@ export default function ScoreFilterPage() {
     debouncedSearch,
     sortBy,
     sortOrder,
+    dateRange,
     page,
     pageSize,
   ]);
@@ -217,6 +233,7 @@ export default function ScoreFilterPage() {
         search: withFilters ? debouncedSearch : "",
         sortBy: withFilters ? sortBy : "percentage",
         sortOrder: withFilters ? sortOrder : SortOrder.DESC,
+        dateRange: withFilters ? dateRange : { from: "", to: "" },
       });
       const { data: res } = await api.get(
         `${API_ENDPOINTS.ASSESSMENTS.SCORE_FILTER_EXPORT(workspaceId)}?${params}`
@@ -308,7 +325,9 @@ export default function ScoreFilterPage() {
   };
 
   // ── Content ─────────────────────────────────────────────────────────────────
-  const hasActiveFilters = Boolean(debouncedSearch || effectiveResult !== "all");
+  const hasActiveFilters = Boolean(
+    debouncedSearch || effectiveResult !== "all" || dateRange.from || dateRange.to
+  );
   let content: React.ReactNode;
   if (selectedIds.length === 0) {
     content = (
@@ -387,7 +406,7 @@ export default function ScoreFilterPage() {
   return (
     <div>
       <Header
-        title="Score Filter"
+        title="Candidate Results"
         subtitle="List candidates across assessments and judge each result against one pass percentage"
         actions={
           <Select
@@ -403,6 +422,45 @@ export default function ScoreFilterPage() {
           />
         }
       />
+
+      <div className={styles.statsStrip}>
+        <div className={styles.statCard}>
+          <div className={clsx(styles.statIcon, styles.iconTotal)}>
+            <IconUsersGroup size={24} />
+          </div>
+          <div>
+            <p className={styles.statLabel}>Submissions</p>
+            <p className={styles.statValue}>{summary?.total ?? "—"}</p>
+          </div>
+        </div>
+        <div className={styles.statCard}>
+          <div className={clsx(styles.statIcon, styles.iconPassed)}>
+            <IconCircleCheck size={24} />
+          </div>
+          <div>
+            <p className={styles.statLabel}>Passed</p>
+            <p className={styles.statValue}>{judged && summary ? summary.passed : "—"}</p>
+          </div>
+        </div>
+        <div className={styles.statCard}>
+          <div className={clsx(styles.statIcon, styles.iconFailed)}>
+            <IconClose size={24} />
+          </div>
+          <div>
+            <p className={styles.statLabel}>Failed</p>
+            <p className={styles.statValue}>{judged && summary ? summary.failed : "—"}</p>
+          </div>
+        </div>
+        <div className={styles.statCard}>
+          <div className={clsx(styles.statIcon, styles.iconIncomplete)}>
+            <IconTime size={24} />
+          </div>
+          <div>
+            <p className={styles.statLabel}>Incomplete</p>
+            <p className={styles.statValue}>{summary?.incomplete ?? "—"}</p>
+          </div>
+        </div>
+      </div>
 
       <div className={styles.filters}>
         <MultiSelect
@@ -424,7 +482,6 @@ export default function ScoreFilterPage() {
           value={passInput}
           onChange={(e) => setPassInput(e.target.value)}
           error={typedPass.invalid ? SCORE_FILTER_ERRORS.PASS_PERCENTAGE_RANGE : undefined}
-          hint={typedPass.invalid ? undefined : "Leave empty to list everyone"}
           rightElement={<span className={styles.unit}>%</span>}
         />
         <Select
@@ -432,7 +489,13 @@ export default function ScoreFilterPage() {
           value={effectiveResult}
           onChange={(v) => setResultFilter(v as ScoreFilterResultFilter)}
           options={resultOptions}
-          hint={hasPass ? undefined : "Enter a pass percentage to filter Passed / Failed"}
+        />
+        <DateRangePicker
+          label="Start date"
+          value={dateRange}
+          onChange={setDateRange}
+          placeholder="Any date"
+          fullWidth
         />
         <Input
           label="Search"
@@ -443,47 +506,6 @@ export default function ScoreFilterPage() {
           disabled={selectedIds.length === 0}
         />
       </div>
-
-      {summary && selectedIds.length > 0 && (
-        <div className={styles.statsStrip}>
-          <div className={styles.statCard}>
-            <div className={clsx(styles.statIcon, styles.iconTotal)}>
-              <IconUsersGroup size={24} />
-            </div>
-            <div>
-              <p className={styles.statLabel}>Submissions</p>
-              <p className={styles.statValue}>{summary.total}</p>
-            </div>
-          </div>
-          <div className={styles.statCard}>
-            <div className={clsx(styles.statIcon, styles.iconPassed)}>
-              <IconCircleCheck size={24} />
-            </div>
-            <div>
-              <p className={styles.statLabel}>Passed</p>
-              <p className={styles.statValue}>{judged ? summary.passed : "—"}</p>
-            </div>
-          </div>
-          <div className={styles.statCard}>
-            <div className={clsx(styles.statIcon, styles.iconFailed)}>
-              <IconClose size={24} />
-            </div>
-            <div>
-              <p className={styles.statLabel}>Failed</p>
-              <p className={styles.statValue}>{judged ? summary.failed : "—"}</p>
-            </div>
-          </div>
-          <div className={styles.statCard}>
-            <div className={clsx(styles.statIcon, styles.iconIncomplete)}>
-              <IconTime size={24} />
-            </div>
-            <div>
-              <p className={styles.statLabel}>Incomplete</p>
-              <p className={styles.statValue}>{summary.incomplete}</p>
-            </div>
-          </div>
-        </div>
-      )}
 
       {content}
     </div>

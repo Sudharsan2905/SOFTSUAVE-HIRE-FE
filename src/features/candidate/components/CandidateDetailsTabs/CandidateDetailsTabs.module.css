@@ -116,7 +116,9 @@
   background: var(--bg-elevated);
   border: 1.5px solid var(--border-default);
   border-radius: var(--radius-lg);
-  box-shadow: rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.06) 0px 1px 2px 0px;
+  box-shadow:
+    rgba(0, 0, 0, 0.1) 0px 1px 3px 0px,
+    rgba(0, 0, 0, 0.06) 0px 1px 2px 0px;
 }
 
 .statusCardTitle {
@@ -364,7 +366,9 @@
   border: 1.5px solid var(--border-default);
   border-left-width: 3px;
   border-radius: var(--radius-lg);
-  box-shadow: rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.06) 0px 1px 2px 0px;
+  box-shadow:
+    rgba(0, 0, 0, 0.1) 0px 1px 3px 0px,
+    rgba(0, 0, 0, 0.06) 0px 1px 2px 0px;
 }
 
 .roundCardHeader {

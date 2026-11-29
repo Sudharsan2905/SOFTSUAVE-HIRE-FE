@@ -72,8 +72,20 @@ export const API_ENDPOINTS = {
       `${API_BASE_PATH}/workspaces/${workspaceId}/assessments/${assessmentId}/permanent-restriction`,
     CANDIDATE_SUBMISSION: (workspaceId: string, assessmentId: string, candidateId: string) =>
       `${API_BASE_PATH}/workspaces/${workspaceId}/assessments/${assessmentId}/candidates/${candidateId}/submission`,
+    CANDIDATE_SCREENSHOTS: (workspaceId: string, assessmentId: string, candidateId: string) =>
+      `${API_BASE_PATH}/workspaces/${workspaceId}/assessments/${assessmentId}/candidates/${candidateId}/submission/screenshots`,
     SHARE_EXPIRABLE: (workspaceId: string) =>
       `${API_BASE_PATH}/workspaces/${workspaceId}/assessments/share/expirable`,
+  },
+
+  ACCESS_REQUESTS: {
+    ROOT: (workspaceId: string) => `${API_BASE_PATH}/workspaces/${workspaceId}/access-requests`,
+    COUNT: (workspaceId: string) =>
+      `${API_BASE_PATH}/workspaces/${workspaceId}/access-requests/count`,
+    APPROVE: (workspaceId: string, id: string) =>
+      `${API_BASE_PATH}/workspaces/${workspaceId}/access-requests/${id}/approve`,
+    REJECT: (workspaceId: string, id: string) =>
+      `${API_BASE_PATH}/workspaces/${workspaceId}/access-requests/${id}/reject`,
   },
 
   CANDIDATES: {
@@ -124,6 +136,8 @@ export const API_ENDPOINTS = {
 
   CANDIDATE: {
     ASSESSMENT: (shareLink: string) => `${API_BASE_PATH}/candidate/assessment/${shareLink}`,
+    ASSESSMENT_ACCESS_REQUEST: (shareLink: string) =>
+      `${API_BASE_PATH}/candidate/assessment/${shareLink}/access-request`,
     ASSESSMENT_START: (shareLink: string) =>
       `${API_BASE_PATH}/candidate/assessment/${shareLink}/start`,
     SUBMISSION_STATUS: `${API_BASE_PATH}/candidate/submission/status`,
@@ -132,6 +146,14 @@ export const API_ENDPOINTS = {
     SUBMISSION_FINISH_ROUND: (id: string) =>
       `${API_BASE_PATH}/candidate/submission/${id}/finish-round`,
     SUBMISSION_SCREENSHOT: (id: string) => `${API_BASE_PATH}/candidate/submission/${id}/screenshot`,
+    SUBMISSION_SCREENSHOT_UPLOAD_URL: (id: string) =>
+      `${API_BASE_PATH}/candidate/submission/${id}/screenshot/upload-url`,
+    SUBMISSION_SCREENSHOT_CONFIRM: (id: string) =>
+      `${API_BASE_PATH}/candidate/submission/${id}/screenshot/confirm`,
+    SUBMISSION_MALPRACTICE_MEDIA_UPLOAD_URL: (id: string, eventIndex: number) =>
+      `${API_BASE_PATH}/candidate/submission/${id}/malpractice/${eventIndex}/media/upload-url`,
+    SUBMISSION_MALPRACTICE_MEDIA_CONFIRM: (id: string, eventIndex: number) =>
+      `${API_BASE_PATH}/candidate/submission/${id}/malpractice/${eventIndex}/media/confirm`,
     SUBMISSION_MALPRACTICE: (id: string) =>
       `${API_BASE_PATH}/candidate/submission/${id}/malpractice`,
     SUBMISSION_MALPRACTICE_MEDIA: (id: string, eventIndex: number) =>

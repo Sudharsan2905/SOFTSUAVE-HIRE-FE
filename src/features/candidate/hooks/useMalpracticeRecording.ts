@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import api from "../../../utils/api";
+import { uploadDirectToS3 } from "@/utils/directUpload";
 import { API_ENDPOINTS } from "@/constants/api";
 import { LOCAL_STORAGE_KEYS } from "@/constants/storage";
 
@@ -166,14 +166,20 @@ export function useMalpracticeRecording({
       const blob = new Blob(blobs, {
         type: mimeType || (isVideo ? "video/webm" : "audio/webm"),
       });
-      const fd = new FormData();
-      fd.append(isVideo ? "video_chunk" : "audio_clip", blob, isVideo ? "clip.webm" : "audio.webm");
+      const kind = isVideo ? "video_chunk" : "audio_clip";
 
-      const url = API_ENDPOINTS.CANDIDATE.SUBMISSION_MALPRACTICE_MEDIA(submissionId, eventIndex);
       let lastErr: unknown;
       for (let attempt = 0; attempt < UPLOAD_ATTEMPTS; attempt += 1) {
         try {
-          await api.post(url, fd, { headers: { "Content-Type": "multipart/form-data" } });
+          await uploadDirectToS3(
+            blob,
+            API_ENDPOINTS.CANDIDATE.SUBMISSION_MALPRACTICE_MEDIA_UPLOAD_URL(
+              submissionId,
+              eventIndex
+            ),
+            API_ENDPOINTS.CANDIDATE.SUBMISSION_MALPRACTICE_MEDIA_CONFIRM(submissionId, eventIndex),
+            { kind }
+          );
           return;
         } catch (err) {
           lastErr = err;

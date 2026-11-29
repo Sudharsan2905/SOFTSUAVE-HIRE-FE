@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Svg,
   Polygon,
+  Polyline,
   pdf,
 } from "@react-pdf/renderer";
 import type { CandidateSubmissionDetail, QuestionAnswer, RoundResult } from "@/types";
@@ -394,7 +395,11 @@ function QuestionView({ index, qa }: Readonly<{ index: number; qa: QuestionAnswe
           const optionLabel = opt.text || (opt.image_url ? "" : "Image option");
           const optionContent = (
             <View style={S.optionRow}>
-              {isCorrect && <Text>{"✓ "}</Text>}
+              {isCorrect && (
+                <Svg width={10} height={10} viewBox="0 0 24 24" style={{ marginRight: 4 }}>
+                  <Polyline points="20 6 9 17 4 12" stroke="#16a34a" strokeWidth={3} fill="none" />
+                </Svg>
+              )}
               {opt.image_url && <Image src={opt.image_url} style={S.optionImage} />}
               <Text>{optionLabel}</Text>
             </View>

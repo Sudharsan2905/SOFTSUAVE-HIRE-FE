@@ -28,6 +28,7 @@ import { useRoundTimer } from "@/features/candidate/hooks/useRoundTimer";
 import { useAnswerSync } from "@/features/candidate/hooks/useAnswerSync";
 import { useFullscreenEnforcement } from "@/features/candidate/hooks/useFullscreenEnforcement";
 import { useScreenCapture } from "@/features/candidate/hooks/useScreenCapture";
+import { uploadDirectToS3 } from "@/utils/directUpload";
 import { useLiveKitPublisher } from "@/features/candidate/hooks/useLiveKit";
 import { MalpracticeWarningModal } from "@/features/candidate/components/MalpracticeWarningModal";
 import { RoundInstructions } from "@/features/candidate/components/RoundInstructions";
@@ -39,6 +40,7 @@ import { useExamOrchestrator, ExamPhase } from "@/features/candidate/hooks/useEx
 import toast from "react-hot-toast";
 import { classifyForbidden } from "@/utils/forbidden";
 import { findVirtualCamera, VIRTUAL_CAMERA_MESSAGE, watchTrackHealth } from "@/utils/mediaDevices";
+import { IconClock, IconMenu } from "@/assets/icons";
 
 // ─── Local types ──────────────────────────────────────────────────────────────
 
@@ -459,7 +461,7 @@ export default function InterviewPage() {
       }
       if (outcome === "advanced") {
         toast("Time is up for this round. Your answers were submitted — the next round is ready.", {
-          icon: "⏱️",
+          icon: <IconClock size={20} />,
           duration: 8000,
         });
       }
@@ -1044,8 +1046,6 @@ export default function InterviewPage() {
     submissionId: submissionId ?? null,
     enabled: !isLoading && !!roundData,
     screenStreamRef,
-    cameraStreamRef,
-    audioStreamRef,
   });
 
   useEffect(() => {
@@ -1130,11 +1130,11 @@ export default function InterviewPage() {
         try {
           const blob = await captureFrame();
           if (!blob) return;
-          const fd = new FormData();
-          fd.append("file", blob, "screenshot.jpg");
-          await api.post(API_ENDPOINTS.CANDIDATE.SUBMISSION_SCREENSHOT(submissionId), fd, {
-            headers: { "Content-Type": "multipart/form-data" },
-          });
+          await uploadDirectToS3(
+            blob,
+            API_ENDPOINTS.CANDIDATE.SUBMISSION_SCREENSHOT_UPLOAD_URL(submissionId),
+            API_ENDPOINTS.CANDIDATE.SUBMISSION_SCREENSHOT_CONFIRM(submissionId)
+          );
         } catch {
           /* silent */
         } finally {
@@ -1524,7 +1524,7 @@ export default function InterviewPage() {
           onClick={() => setLeftSidebarOpen((v) => !v)}
           aria-label="Toggle progress panel"
         >
-          ☰
+          <IconMenu size={18} />
         </button>
       </div>
 

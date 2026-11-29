@@ -3,15 +3,27 @@ import { Link, useNavigate, useSearchParams, useLocation } from "react-router-do
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import styles from "./RegisterPage.module.css";
-import { Button } from "@/components/ui/Button";
+import auth from "./CandidateLoginPage.module.css";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { useAppDispatch } from "@/store";
 import { candidateRegister } from "@/store/slices/authSlice";
-import { IconEye, IconEyeOff } from "@/assets/icons";
-import logoUrl from "@/assets/favicon.svg";
-import { AuthCard } from "./CandidateLoginPage";
+import {
+  IconEye,
+  IconEyeOff,
+  IconLock,
+  IconMail,
+  IconUser,
+  IconUserPlus,
+  IconPhone,
+  IconGraduationCap,
+  IconMapPin,
+  IconArrowRight,
+  IconCheck,
+  IconClose,
+} from "@/assets/icons";
+import { AuthBadge, AuthCard, AuthCardHeader } from "./CandidateLoginPage";
 import { ROUTES } from "@/constants/routes";
 import { GENDER_OPTIONS } from "@/constants/app";
 import { candidateRegisterSchema, CandidateRegisterForm } from "@/features/auth/constants";
@@ -79,12 +91,21 @@ export default function RegisterPage() {
   };
 
   return (
-    <AuthCard>
-      <div className={styles.logo}>
-        <img src={logoUrl} width="48" height="48" alt="Talentia" className={styles.logoIcon} />
-        <h1 className={styles.appName}>Talentia</h1>
-        <span className={styles.tagline}>Create Account</span>
-      </div>
+    <AuthCard
+      badge={
+        <AuthBadge>
+          <IconUserPlus size={26} />
+        </AuthBadge>
+      }
+    >
+      <AuthCardHeader
+        subtitle={
+          <>
+            Create your account to join the <strong>Interview Portal</strong> and start your
+            assessment journey.
+          </>
+        }
+      />
 
       <div className={styles.scroll}>
         {googleData && (
@@ -115,6 +136,11 @@ export default function RegisterPage() {
           <div className={styles.row}>
             <Input
               label="First Name *"
+              leftElement={
+                <span className={styles.fieldIcon}>
+                  <IconUser size={17} />
+                </span>
+              }
               placeholder="John"
               autoComplete="given-name"
               error={errors.first_name?.message}
@@ -123,6 +149,11 @@ export default function RegisterPage() {
             />
             <Input
               label="Last Name"
+              leftElement={
+                <span className={styles.fieldIcon}>
+                  <IconUser size={17} />
+                </span>
+              }
               placeholder="Doe (optional)"
               autoComplete="family-name"
               error={errors.last_name?.message}
@@ -132,6 +163,11 @@ export default function RegisterPage() {
           </div>
           <Input
             label="Email *"
+            leftElement={
+              <span className={styles.fieldIcon}>
+                <IconMail size={17} />
+              </span>
+            }
             type="email"
             placeholder="john@email.com"
             autoComplete="email"
@@ -141,6 +177,11 @@ export default function RegisterPage() {
           />
           <Input
             label="Phone *"
+            leftElement={
+              <span className={styles.fieldIcon}>
+                <IconPhone size={17} />
+              </span>
+            }
             placeholder="9876543210"
             autoComplete="tel"
             inputMode="numeric"
@@ -177,30 +218,43 @@ export default function RegisterPage() {
                   value={field.value ?? ""}
                   onChange={field.onChange}
                   error={errors.dob?.message}
-                  placeholder="Select date of birth"
+                  placeholder="Select date"
                   dropdownClassName={styles.selectMenu}
                 />
               )}
             />
           </div>
-          <div className={styles.row}>
-            <Input
-              label="College / Institution"
-              placeholder="University name (optional)"
-              autoComplete="organization"
-              error={errors.college_name?.message}
-              {...register("college_name")}
-            />
-            <Input
-              label="City"
-              placeholder="City (optional)"
-              autoComplete="address-level2"
-              error={errors.college_city?.message}
-              {...register("college_city")}
-            />
-          </div>
+          <Input
+            label="College / Institution"
+            leftElement={
+              <span className={styles.fieldIcon}>
+                <IconGraduationCap size={17} />
+              </span>
+            }
+            placeholder="University name (optional)"
+            autoComplete="organization"
+            error={errors.college_name?.message}
+            {...register("college_name")}
+          />
+          <Input
+            label="City"
+            leftElement={
+              <span className={styles.fieldIcon}>
+                <IconMapPin size={17} />
+              </span>
+            }
+            placeholder="City (optional)"
+            autoComplete="address-level2"
+            error={errors.college_city?.message}
+            {...register("college_city")}
+          />
           <Input
             label="Password *"
+            leftElement={
+              <span className={styles.fieldIcon}>
+                <IconLock size={17} />
+              </span>
+            }
             type={showPass ? "text" : "password"}
             placeholder="Min 8 characters"
             autoComplete="new-password"
@@ -218,7 +272,7 @@ export default function RegisterPage() {
                   alignItems: "center",
                 }}
               >
-                {showPass ? <IconEyeOff size={16} /> : <IconEye size={16} />}
+                {showPass ? <IconEyeOff size={18} /> : <IconEye size={18} />}
               </button>
             }
             {...register("password")}
@@ -230,7 +284,9 @@ export default function RegisterPage() {
                   key={rule.label}
                   className={`${styles.strengthItem} ${rule.met ? styles.strengthMet : styles.strengthUnmet}`}
                 >
-                  <span className={styles.strengthIcon}>{rule.met ? "✓" : "✗"}</span>
+                  <span className={styles.strengthIcon}>
+                    {rule.met ? <IconCheck size={12} /> : <IconClose size={12} />}
+                  </span>
                   {rule.label}
                 </div>
               ))}
@@ -238,6 +294,11 @@ export default function RegisterPage() {
           )}
           <Input
             label="Confirm Password *"
+            leftElement={
+              <span className={styles.fieldIcon}>
+                <IconLock size={17} />
+              </span>
+            }
             type={showConfirm ? "text" : "password"}
             placeholder="Repeat password"
             autoComplete="new-password"
@@ -255,25 +316,38 @@ export default function RegisterPage() {
                   alignItems: "center",
                 }}
               >
-                {showConfirm ? <IconEyeOff size={16} /> : <IconEye size={16} />}
+                {showConfirm ? <IconEyeOff size={18} /> : <IconEye size={18} />}
               </button>
             }
             {...register("confirm_password")}
           />
           {errors.root && <p className={styles.error}>{errors.root.message}</p>}
-          <Button type="submit" fullWidth isLoading={isSubmitting} className={styles.submitBtn}>
-            Create Account
-          </Button>
+          <button
+            type="submit"
+            className={`${auth.loginBtn} ${styles.submitBtn}`}
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? (
+              <>
+                <span className={auth.spinner} aria-hidden="true" /> Creating account...
+              </>
+            ) : (
+              <>
+                <IconUserPlus size={18} /> Create Account{" "}
+                <IconArrowRight size={16} className={auth.arrow} />
+              </>
+            )}
+          </button>
         </form>
       </div>
 
-      <p className={styles.footer}>
+      <p className={auth.footer}>
         Already have an account?{" "}
         <Link
           to={shareLink ? `${ROUTES.CANDIDATE.LOGIN}?share=${shareLink}` : ROUTES.CANDIDATE.LOGIN}
-          className={styles.link}
+          className={auth.link}
         >
-          Sign in
+          Sign in <IconArrowRight size={13} />
         </Link>
       </p>
     </AuthCard>

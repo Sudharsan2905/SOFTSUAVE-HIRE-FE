@@ -35,9 +35,7 @@ export function useRestrictedEmails(): UseRestrictedEmailsReturn {
 
     const invalid = parsed.filter((e) => !REGEX.EMAIL.test(e));
     if (invalid.length > 0) {
-      setInputError(
-        `Invalid email${invalid.length > 1 ? "s" : ""}: ${invalid.join(", ")}`
-      );
+      setInputError(`Invalid email${invalid.length > 1 ? "s" : ""}: ${invalid.join(", ")}`);
       return;
     }
 

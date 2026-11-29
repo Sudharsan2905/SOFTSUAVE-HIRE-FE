@@ -81,6 +81,14 @@ export const IconSearch = icon(
     <path d="m21 21-4.35-4.35" />
   </>
 );
+export const IconChartBar = icon(
+  <>
+    <path d="M3 3v18h18" />
+    <path d="M8 17v-6" />
+    <path d="M13 17V7" />
+    <path d="M18 17v-3" />
+  </>
+);
 export const IconFilter = icon(<path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" />);
 export const IconSort = icon(<path d="M3 6h18M7 12h10M11 18h2" />);
 export const IconSortAsc = icon(
@@ -183,6 +191,13 @@ export const IconUsers = icon(
     <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
   </>
 );
+export const IconUserCheck = icon(
+  <>
+    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+    <circle cx="9" cy="7" r="4" />
+    <polyline points="16 11 18 13 22 9" />
+  </>
+);
 export const IconUserSetting = icon(
   <path
     fill="currentColor"
@@ -248,6 +263,19 @@ export const IconLogout = icon(
     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
     <polyline points="16 17 21 12 16 7" />
     <line x1="21" y1="12" x2="9" y2="12" />
+  </>
+);
+export const IconLogin = icon(
+  <>
+    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+    <polyline points="10 17 15 12 10 7" />
+    <line x1="15" y1="12" x2="3" y2="12" />
+  </>
+);
+export const IconBuilding = icon(
+  <>
+    <rect x="4" y="3" width="16" height="18" rx="2" />
+    <path d="M9 8h2M13 8h2M9 12h2M13 12h2M10 21v-4h4v4" />
   </>
 );
 export const IconMoon = icon(<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />);
@@ -743,4 +771,29 @@ export const IconPeopleGroup = icon(
     d="M96 192C96 130.1 146.1 80 208 80C269.9 80 320 130.1 320 192C320 253.9 269.9 304 208 304C146.1 304 96 253.9 96 192zM32 528C32 430.8 110.8 352 208 352C305.2 352 384 430.8 384 528L384 534C384 557.2 365.2 576 342 576L74 576C50.8 576 32 557.2 32 534L32 528zM464 128C517 128 560 171 560 224C560 277 517 320 464 320C411 320 368 277 368 224C368 171 411 128 464 128zM464 368C543.5 368 608 432.5 608 512L608 534.4C608 557.4 589.4 576 566.4 576L421.6 576C428.2 563.5 432 549.2 432 534L432 528C432 476.5 414.6 429.1 385.5 391.3C408.1 376.6 435.1 368 464 368z"
   />,
   "0 0 640 640"
+);
+
+export const IconMenu = icon(
+  <>
+    <line x1="4" y1="6" x2="20" y2="6" />
+    <line x1="4" y1="12" x2="20" y2="12" />
+    <line x1="4" y1="18" x2="20" y2="18" />
+  </>
+);
+export const IconPause = icon(
+  <>
+    <line x1="9" y1="5" x2="9" y2="19" />
+    <line x1="15" y1="5" x2="15" y2="19" />
+  </>
+);
+export const IconWifiOff = icon(
+  <>
+    <line x1="2" y1="2" x2="22" y2="22" />
+    <path d="M8.5 16.5a5 5 0 0 1 7 0" />
+    <path d="M2 8.8a15 15 0 0 1 4.2-2.6" />
+    <path d="M10.7 5.1A15 15 0 0 1 22 8.8" />
+    <path d="M5 12.9a10 10 0 0 1 5.2-2.7" />
+    <path d="M13.9 10.2a10 10 0 0 1 5.1 2.7" />
+    <line x1="12" y1="20" x2="12.01" y2="20" />
+  </>
 );

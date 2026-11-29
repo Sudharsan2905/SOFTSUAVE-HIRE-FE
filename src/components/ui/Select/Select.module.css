@@ -7,8 +7,8 @@
   width: 100%;
 }
 .label {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--field-label-size, 13px);
+  font-weight: var(--field-label-weight, 500);
   color: var(--text-secondary);
 }
 
@@ -21,12 +21,12 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  height: 38px;
-  padding: 0 12px;
+  height: var(--field-height, 38px);
+  padding: 0 var(--field-pad-x, 12px);
   background: var(--bg-surface);
   color: var(--text-primary);
   border: 1.5px solid var(--border-default);
-  border-radius: var(--radius-md);
+  border-radius: var(--field-radius, var(--radius-md));
   cursor: pointer;
   transition:
     border-color var(--transition-fast),
@@ -34,11 +34,11 @@
   gap: 8px;
 }
 .trigger:hover:not(:disabled) {
-  border-color: var(--brand-orange);
+  border-color: var(--field-focus, var(--brand-orange));
 }
 .triggerOpen {
-  border-color: var(--brand-orange);
-  box-shadow: 0 0 0 3px rgba(244, 81, 30, 0.18);
+  border-color: var(--field-focus, var(--brand-orange));
+  box-shadow: var(--field-focus-ring, 0 0 0 3px rgba(244, 81, 30, 0.18));
 }
 .hasError {
   border-color: var(--error-500) !important;

@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { screen, waitFor, fireEvent } from "@testing-library/react";
+import { screen, waitFor, fireEvent, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import LiveMonitoringPage from "./LiveMonitoringPage";
 import { renderWithProviders } from "@/test/utils";
@@ -114,6 +114,14 @@ function makeSession(overrides: object = {}) {
   };
 }
 
+const aliceCard = () => screen.getByText("Alice Smith").closest("button") as HTMLButtonElement;
+
+const mockNavigate = vi.fn();
+vi.mock("react-router-dom", async () => ({
+  ...(await vi.importActual<typeof import("react-router-dom")>("react-router-dom")),
+  useNavigate: () => mockNavigate,
+}));
+
 const renderPage = () =>
   renderWithProviders(<LiveMonitoringPage />, {
     preloadedState: {
@@ -192,7 +200,7 @@ describe("LiveMonitoringPage", () => {
     renderPage();
     await waitFor(() => expect(screen.getByText("Alice Smith")).toBeInTheDocument());
 
-    await userEvent.click(screen.getByRole("button", { name: /alice smith/i }));
+    await userEvent.click(aliceCard());
 
     await waitFor(() => expect(screen.getByTestId("stream-panel")).toBeInTheDocument());
     expect(screen.getByTestId("stream-panel-name")).toHaveTextContent("Alice Smith");
@@ -205,7 +213,7 @@ describe("LiveMonitoringPage", () => {
     renderPage();
     await waitFor(() => expect(screen.getByText("Alice Smith")).toBeInTheDocument());
 
-    const btn = screen.getByRole("button", { name: /alice smith/i });
+    const btn = aliceCard();
     await userEvent.click(btn);
     await waitFor(() => expect(screen.getByTestId("stream-panel")).toBeInTheDocument());
 
@@ -220,7 +228,7 @@ describe("LiveMonitoringPage", () => {
     renderPage();
     await waitFor(() => expect(screen.getByText("Alice Smith")).toBeInTheDocument());
 
-    await userEvent.click(screen.getByRole("button", { name: /alice smith/i }));
+    await userEvent.click(aliceCard());
     await waitFor(() => expect(screen.getByTestId("stream-panel")).toBeInTheDocument());
 
     await userEvent.click(screen.getByRole("button", { name: /close/i }));
@@ -235,7 +243,7 @@ describe("LiveMonitoringPage", () => {
     renderPage();
     await waitFor(() => expect(screen.getByText("Alice Smith")).toBeInTheDocument());
 
-    await userEvent.click(screen.getByRole("button", { name: /alice smith/i }));
+    await userEvent.click(aliceCard());
     await waitFor(() => expect(screen.getByTestId("stream-panel")).toBeInTheDocument());
 
     await userEvent.click(screen.getByRole("button", { name: /terminate/i }));
@@ -250,7 +258,7 @@ describe("LiveMonitoringPage", () => {
     renderPage();
     await waitFor(() => expect(screen.getByText("Alice Smith")).toBeInTheDocument());
 
-    await userEvent.click(screen.getByRole("button", { name: /alice smith/i }));
+    await userEvent.click(aliceCard());
     await waitFor(() => expect(screen.getByTestId("stream-panel")).toBeInTheDocument());
 
     await userEvent.click(screen.getByRole("button", { name: /resume/i }));
@@ -332,7 +340,9 @@ describe("LiveMonitoringPage", () => {
     const ws = wsInstances.at(-1);
     ws?.simulateMessage({ type: "candidate_connected" });
 
-    await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2));
+    // Debounced: a burst of connects collapses into a single refetch.
+    ws?.simulateMessage({ type: "candidate_connected" });
+    await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2), { timeout: 3000 });
   });
 
   it("search input filters sessions by candidate name", async () => {
@@ -347,9 +357,7 @@ describe("LiveMonitoringPage", () => {
       },
     });
     renderPage();
-    await waitFor(() =>
-      expect(screen.getAllByRole("button", { name: /smith|jones/i })).toHaveLength(2)
-    );
+    await waitFor(() => expect(screen.getAllByText(/smith|jones/i)).toHaveLength(2));
 
     fireEvent.change(screen.getByTestId("search-input"), { target: { value: "alice" } });
 
@@ -357,5 +365,89 @@ describe("LiveMonitoringPage", () => {
       expect(screen.getByText("Alice Smith")).toBeInTheDocument();
       expect(screen.queryByText("Bob Jones")).not.toBeInTheDocument();
     });
+  });
+
+  it("requests the whole live set in one call (no pagination), most violations first", async () => {
+    mockGet.mockResolvedValue({ data: { data: { live_interviews: [] } } });
+    renderPage();
+    await waitFor(() => expect(mockGet).toHaveBeenCalled());
+    const [, config] = mockGet.mock.calls[0];
+    expect(config.params).toMatchObject({ page: 1, page_size: 5000, sort_by: "malpractice_count" });
+  });
+
+  it("renders every returned session (no 20-row cap)", async () => {
+    const many = Array.from({ length: 60 }, (_, i) =>
+      makeSession({ submission_id: `s-${i}`, candidate_name: `Cand ${i}` })
+    );
+    mockGet.mockResolvedValue({ data: { data: { live_interviews: many } } });
+    renderPage();
+    await waitFor(() => expect(screen.getAllByText(/^Cand \d+$/)).toHaveLength(60));
+    expect(screen.getByTestId("subtitle")).toHaveTextContent("60 candidates");
+  });
+
+  it("sorts candidates by violation count, highest first", async () => {
+    mockGet.mockResolvedValue({
+      data: {
+        data: {
+          live_interviews: [
+            makeSession({ submission_id: "a", candidate_name: "Low", malpractice_count: 0 }),
+            makeSession({ submission_id: "b", candidate_name: "High", malpractice_count: 3 }),
+            makeSession({ submission_id: "c", candidate_name: "Mid", malpractice_count: 1 }),
+          ],
+        },
+      },
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByText("High")).toBeInTheDocument());
+    const names = screen.getAllByText(/^(Low|High|Mid)$/).map((n) => n.textContent);
+    expect(names).toEqual(["High", "Mid", "Low"]);
+  });
+
+  it("re-sorts live when a malpractice_event arrives", async () => {
+    mockGet.mockResolvedValue({
+      data: {
+        data: {
+          live_interviews: [
+            makeSession({ submission_id: "a", candidate_name: "First", malpractice_count: 1 }),
+            makeSession({ submission_id: "b", candidate_name: "Second", malpractice_count: 1 }),
+          ],
+        },
+      },
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByText("First")).toBeInTheDocument());
+
+    await act(async () => {
+      wsInstances.at(-1)?.simulateMessage({ type: "malpractice_event", submission_id: "b" });
+    });
+
+    const names = screen.getAllByText(/^(First|Second)$/).map((n) => n.textContent);
+    expect(names).toEqual(["Second", "First"]);
+  });
+
+  it("details button navigates to the candidate assessment details page", async () => {
+    mockGet.mockResolvedValue({
+      data: {
+        data: {
+          live_interviews: [makeSession({ assessment_id: "asm-1", candidate_id: "cand-1" })],
+        },
+      },
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByText("Alice Smith")).toBeInTheDocument());
+
+    await userEvent.click(screen.getByRole("button", { name: /view details for alice smith/i }));
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      "/workspaces/ws-1/assessments/asm-1/candidates/cand-1"
+    );
+    expect(screen.queryByTestId("stream-panel")).not.toBeInTheDocument();
+  });
+
+  it("disables the details button when ids are missing", async () => {
+    mockGet.mockResolvedValue({ data: { data: { live_interviews: [makeSession()] } } });
+    renderPage();
+    await waitFor(() => expect(screen.getByText("Alice Smith")).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: /view details for alice smith/i })).toBeDisabled();
   });
 });

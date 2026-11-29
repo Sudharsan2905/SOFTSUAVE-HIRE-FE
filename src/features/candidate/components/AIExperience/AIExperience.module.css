@@ -1,0 +1,20 @@
+.scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.scene canvas {
+  display: block;
+  touch-action: pan-y;
+}
+
+/* No WebGL: a soft glow keeps the layout from looking empty. */
+.fallback {
+  background: radial-gradient(
+    ellipse at 50% 60%,
+    rgba(99, 102, 241, 0.35),
+    rgba(14, 165, 233, 0.12) 45%,
+    transparent 70%
+  );
+}

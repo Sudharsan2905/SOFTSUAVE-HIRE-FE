@@ -86,7 +86,9 @@ export default function CandidateDetailsPage() {
     }
   };
 
-  if (isLoading) {
+  // Spinner only for the very first load; later refetches (version switch, refresh) keep the
+  // page and its tab state mounted instead of tearing everything down and rebuilding it.
+  if (isLoading && !data) {
     return (
       <div className={styles.loadingWrap}>
         <Spinner />
@@ -193,11 +195,16 @@ export default function CandidateDetailsPage() {
           </div>
         </article>
 
-        <div className={styles.tabsArea}>
+        <div
+          className={styles.tabsArea}
+          style={isLoading ? { opacity: 0.6, pointerEvents: "none" } : undefined}
+          aria-busy={isLoading}
+        >
           <CandidateDetailsTabs
             data={data}
             workspaceId={workspaceId!}
             assessmentId={assessmentId!}
+            version={selectedVersion}
             onRefresh={async () => {
               await fetchSubmission(selectedVersion);
             }}

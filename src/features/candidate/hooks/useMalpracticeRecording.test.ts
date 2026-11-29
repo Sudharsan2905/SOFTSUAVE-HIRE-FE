@@ -5,17 +5,23 @@ import { useMalpracticeRecording } from "./useMalpracticeRecording";
 vi.mock("../../../utils/api", () => ({
   default: { post: vi.fn() },
 }));
+vi.mock("@/utils/directUpload", () => ({ uploadDirectToS3: vi.fn() }));
 vi.mock("@/constants/api", () => ({
   API_ENDPOINTS: {
     CANDIDATE: {
+      SUBMISSION_MALPRACTICE_MEDIA_UPLOAD_URL: (id: string, idx: number) =>
+        `/candidate/submissions/${id}/malpractice/${idx}/media/upload-url`,
+      SUBMISSION_MALPRACTICE_MEDIA_CONFIRM: (id: string, idx: number) =>
+        `/candidate/submissions/${id}/malpractice/${idx}/media/confirm`,
       SUBMISSION_MALPRACTICE_MEDIA: (id: string, idx: number) =>
         `/candidate/submissions/${id}/malpractice/${idx}/media`,
     },
   },
 }));
 
-import api from "../../../utils/api";
-const mockPost = vi.mocked((api as unknown as { post: (...args: unknown[]) => unknown }).post);
+import { uploadDirectToS3 } from "@/utils/directUpload";
+// Evidence clips now go straight to S3 (upload-url -> PUT -> confirm), not through the API body.
+const mockPost = vi.mocked(uploadDirectToS3);
 
 // ── MediaRecorder mock ──────────────────────────────────────────────────────
 
@@ -78,7 +84,7 @@ describe("useMalpracticeRecording", () => {
   beforeEach(() => {
     recorderInstances = [];
     mockPost.mockReset();
-    mockPost.mockResolvedValue({ data: {} });
+    mockPost.mockResolvedValue(undefined);
     vi.stubGlobal("MediaRecorder", MockMediaRecorder);
     vi.stubGlobal("MediaStream", MockMediaStream);
   });
@@ -188,9 +194,10 @@ describe("useMalpracticeRecording", () => {
     });
 
     expect(mockPost).toHaveBeenCalledWith(
-      expect.stringContaining("malpractice/7"),
-      expect.any(FormData),
-      expect.any(Object)
+      expect.any(Blob),
+      expect.stringContaining("malpractice/7/media/upload-url"),
+      expect.stringContaining("malpractice/7/media/confirm"),
+      { kind: "video_chunk" }
     );
   });
 

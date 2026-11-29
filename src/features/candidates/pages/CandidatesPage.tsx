@@ -10,7 +10,14 @@ import { Pagination } from "@/components/ui/Pagination";
 import { Badge } from "@/components/ui/Badge";
 import { Spinner } from "@/components/ui/Spinner";
 import { Tooltip } from "@/components/ui/Tooltip";
-import { IconPlus, IconEdit, IconDelete, IconEye, IconUsers, IconAlertTriangle } from "@/assets/icons";
+import {
+  IconPlus,
+  IconEdit,
+  IconDelete,
+  IconEye,
+  IconUsers,
+  IconAlertTriangle,
+} from "@/assets/icons";
 import { api } from "@/utils/api";
 import { useDebounce } from "@/hooks/useDebounce";
 import { usePagination } from "@/hooks/usePagination";
@@ -270,15 +277,9 @@ export default function CandidatesPage() {
             const fullName = getFullName(c);
             const isActive = c.is_active !== false;
             return (
-              <div
-                key={c.id}
-                className={`${styles.card} ${isActive ? "" : styles.cardInactive}`}
-              >
+              <div key={c.id} className={`${styles.card} ${isActive ? "" : styles.cardInactive}`}>
                 <div className={styles.cardLeft}>
-                  <div
-                    className={styles.avatar}
-                    style={{ background: getAvatarColor(fullName) }}
-                  >
+                  <div className={styles.avatar} style={{ background: getAvatarColor(fullName) }}>
                     {getInitials(fullName)}
                   </div>
                   <div className={styles.info}>
@@ -311,7 +312,10 @@ export default function CandidatesPage() {
                   <Tooltip content="Deactivate" placement="top">
                     <button
                       className={styles.editBtn}
-                      onClick={() => { setSelected(c); setShowDelete(true); }}
+                      onClick={() => {
+                        setSelected(c);
+                        setShowDelete(true);
+                      }}
                       aria-label={`Deactivate ${fullName}`}
                       style={{ color: "var(--error-500)" }}
                     >

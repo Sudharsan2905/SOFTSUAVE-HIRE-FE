@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, RefObject } from "react";
 import {
-  LocalAudioTrack,
   LocalVideoTrack,
   RemoteParticipant,
   RemoteTrack,
@@ -19,8 +18,6 @@ interface PublisherOptions {
   submissionId: string | null;
   enabled: boolean;
   screenStreamRef?: RefObject<MediaStream | null>;
-  cameraStreamRef?: RefObject<MediaStream | null>;
-  audioStreamRef?: RefObject<MediaStream | null>;
 }
 
 interface PublisherState {
@@ -28,6 +25,12 @@ interface PublisherState {
   startPublishing: () => Promise<void>;
   stopPublishing: () => void;
 }
+
+// Screen share is capped: text stays readable at 720p and 5 fps, at ~1/4 of the 1080p default bitrate.
+const SCREEN_MAX_WIDTH = 1280;
+const SCREEN_MAX_HEIGHT = 720;
+const SCREEN_MAX_FPS = 5;
+const SCREEN_MAX_BITRATE = 600_000;
 
 const PUBLISH_RETRY_BASE_MS = 1_000;
 const PUBLISH_RETRY_MAX_MS = 30_000;
@@ -42,11 +45,9 @@ export function useLiveKitPublisher({
   submissionId,
   enabled,
   screenStreamRef,
-  cameraStreamRef,
-  audioStreamRef,
 }: PublisherOptions): PublisherState {
   const roomRef = useRef<Room | null>(null);
-  const publishedTracksRef = useRef<(LocalVideoTrack | LocalAudioTrack)[]>([]);
+  const publishedTracksRef = useRef<LocalVideoTrack[]>([]);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const attemptRef = useRef(0);
   const wantedRef = useRef(false); // true between startPublishing() and stopPublishing()
@@ -90,21 +91,31 @@ export function useLiveKitPublisher({
     }, delay);
   }, []);
 
-  const publishClone = useCallback(
-    async (
-      room: Room,
-      raw: MediaStreamTrack | undefined,
-      kind: "video" | "audio",
-      name: string,
-      source: Track.Source
-    ) => {
+  /** Publish a capped clone of the screen track. Camera and mic are NOT sent to LiveKit:
+   * nobody views them and they are recorded locally for evidence clips. */
+  const publishScreen = useCallback(
+    async (room: Room, raw: MediaStreamTrack | undefined, name: string) => {
       if (!raw) return;
       // Clone: stopping/unpublishing the clone never touches the shared original.
       const clone = raw.clone();
-      const track = kind === "video" ? new LocalVideoTrack(clone) : new LocalAudioTrack(clone);
+      try {
+        await clone.applyConstraints({
+          width: { max: SCREEN_MAX_WIDTH },
+          height: { max: SCREEN_MAX_HEIGHT },
+          frameRate: { max: SCREEN_MAX_FPS },
+        });
+      } catch {
+        /* constraints unsupported — the encoding caps below still apply */
+      }
+      const track = new LocalVideoTrack(clone);
       publishedTracksRef.current.push(track);
-      await room.localParticipant.publishTrack(track, { name, source });
-      console.warn(`[LiveKit] Published ${kind} track: ${name}`);
+      await room.localParticipant.publishTrack(track, {
+        name,
+        source: Track.Source.ScreenShare,
+        simulcast: false,
+        videoEncoding: { maxBitrate: SCREEN_MAX_BITRATE, maxFramerate: SCREEN_MAX_FPS },
+      });
+      console.warn(`[LiveKit] Published screen track: ${name}`);
     },
     []
   );
@@ -120,7 +131,7 @@ export function useLiveKitPublisher({
       );
       const { token } = data.data as { token: string };
 
-      const room = new Room();
+      const room = new Room({ dynacast: true });
       roomRef.current = room;
       room.on(RoomEvent.Disconnected, () => {
         if (roomRef.current !== room || !wantedRef.current) return;
@@ -132,34 +143,13 @@ export function useLiveKitPublisher({
       await room.connect(CONFIG.LIVEKIT_URL, token);
 
       const screenRaw = screenStreamRef?.current?.getVideoTracks()[0];
-      await publishClone(
-        room,
-        screenRaw,
-        "video",
-        `screen-${submissionId}`,
-        Track.Source.ScreenShare
-      );
+      await publishScreen(room, screenRaw, `screen-${submissionId}`);
       if (screenRaw) {
         // The user ending the share is a real stop: nothing left to publish.
         const onEnded = () => stopPublishing();
         screenRaw.addEventListener("ended", onEnded);
         screenEndedCleanupRef.current = () => screenRaw.removeEventListener("ended", onEnded);
       }
-      await publishClone(
-        room,
-        cameraStreamRef?.current?.getVideoTracks()[0],
-        "video",
-        `camera-${submissionId}`,
-        Track.Source.Camera
-      );
-      await publishClone(
-        room,
-        audioStreamRef?.current?.getAudioTracks()[0],
-        "audio",
-        `mic-${submissionId}`,
-        Track.Source.Microphone
-      );
-
       attemptRef.current = 0;
       setIsPublishing(true);
     } catch (err) {
@@ -175,11 +165,9 @@ export function useLiveKitPublisher({
     submissionId,
     teardownRoom,
     scheduleRetry,
-    publishClone,
+    publishScreen,
     stopPublishing,
     screenStreamRef,
-    cameraStreamRef,
-    audioStreamRef,
   ]);
 
   useEffect(() => {
@@ -203,7 +191,6 @@ export function useLiveKitPublisher({
 // ─── Admin viewer ─────────────────────────────────────────────────────────────
 
 interface ViewerOptions {
-  workspaceId: string | null;
   targetSubmissionId: string | null;
 }
 
@@ -214,53 +201,37 @@ interface ViewerState {
 }
 
 /**
- * Ensures admin is subscribed ONLY to the target candidate's screen track.
- * Unsubscribes every other participant. Idempotent — safe to call multiple times.
- *
- * This is the core of targeted monitoring: one admin → one candidate stream,
- * regardless of how many other candidates are publishing in the same workspace room.
+ * Each candidate publishes into their own room, so the viewer joins exactly one room and
+ * subscribes to that candidate's screen track.
  */
-function syncSubscriptions(room: Room, targetSubmissionId: string | null): void {
-  const targetIdentity = targetSubmissionId ? `candidate-${targetSubmissionId}` : null;
+function subscribeToScreen(room: Room): void {
   for (const participant of room.remoteParticipants.values()) {
-    const isTarget = participant.identity === targetIdentity;
     for (const pub of participant.trackPublications.values()) {
-      // Use pub.source (always available) not pub.track?.source (null when unsubscribed)
-      const wantSubscribed = isTarget && pub.source === Track.Source.ScreenShare;
-      if (wantSubscribed && !pub.isSubscribed) pub.setSubscribed(true);
-      if (!wantSubscribed && pub.isSubscribed) pub.setSubscribed(false);
+      if (pub.source === Track.Source.ScreenShare && !pub.isSubscribed) pub.setSubscribed(true);
     }
   }
 }
 
-export function useLiveKitViewer({ workspaceId, targetSubmissionId }: ViewerOptions): ViewerState {
-  const roomRef = useRef<Room | null>(null);
+export function useLiveKitViewer({ targetSubmissionId }: ViewerOptions): ViewerState {
   const [screenTrack, setScreenTrack] = useState<RemoteTrack | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
-  // Ref keeps the event handlers' closure in sync with the latest selected candidate
-  // without requiring the room effect to re-run and reconnect.
-  const targetRef = useRef(targetSubmissionId);
 
+  // One room per candidate: reconnect whenever the selected candidate changes.
   useEffect(() => {
-    targetRef.current = targetSubmissionId;
-  }, [targetSubmissionId]);
-
-  // ── Room lifecycle — reconnects only when workspace changes ─────────────────
-  useEffect(() => {
-    if (!workspaceId) return;
+    if (!targetSubmissionId) return;
 
     let active = true;
     setConnectionError(null);
 
-    const room = new Room();
-    roomRef.current = room;
+    // adaptiveStream sizes the stream to the video element; dynacast lets the server pause
+    // publishers nobody is watching.
+    const room = new Room({ adaptiveStream: true, dynacast: true });
 
     room.on(RoomEvent.Connected, () => {
       if (!active) return;
       setIsConnected(true);
-      // Subscribe to target candidate if they are already in the room and publishing
-      syncSubscriptions(room, targetRef.current);
+      subscribeToScreen(room);
     });
 
     room.on(RoomEvent.Disconnected, () => {
@@ -268,51 +239,27 @@ export function useLiveKitViewer({ workspaceId, targetSubmissionId }: ViewerOpti
       setScreenTrack(null);
     });
 
-    // A participant published a new track — subscribe if it is our target candidate's
-    // screen share. This covers the case where the candidate publishes AFTER the
-    // admin has already connected (the Connected handler would have found nothing).
-    room.on(
-      RoomEvent.TrackPublished,
-      (pub: RemoteTrackPublication, participant: RemoteParticipant) => {
-        if (!active) return;
-        if (
-          participant.identity === `candidate-${targetRef.current}` &&
-          pub.source === Track.Source.ScreenShare
-        ) {
-          pub.setSubscribed(true);
-        }
-      }
-    );
+    // Candidate may publish after the admin has joined.
+    room.on(RoomEvent.TrackPublished, (pub: RemoteTrackPublication) => {
+      if (active && pub.source === Track.Source.ScreenShare) pub.setSubscribed(true);
+    });
 
     room.on(
       RoomEvent.TrackSubscribed,
-      (track: RemoteTrack, _pub: RemoteTrackPublication, participant: RemoteParticipant) => {
-        if (!active) return;
-        if (
-          targetRef.current &&
-          participant.identity === `candidate-${targetRef.current}` &&
-          track.source === Track.Source.ScreenShare
-        ) {
-          setScreenTrack(track);
-        }
+      (track: RemoteTrack, _pub: RemoteTrackPublication, _participant: RemoteParticipant) => {
+        if (active && track.source === Track.Source.ScreenShare) setScreenTrack(track);
       }
     );
 
-    // Reference equality ensures we only clear the track that was actually removed,
-    // never accidentally clearing a freshly-set track from another candidate.
     room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => {
       setScreenTrack((prev) => (prev === track ? null : prev));
     });
 
-    console.warn(`[LiveKit] Viewer: fetching admin token for workspace=${workspaceId}`);
     api
-      .post(API_ENDPOINTS.LIVE_MONITORING.LIVEKIT_TOKEN, { workspace_id: workspaceId })
+      .post(API_ENDPOINTS.LIVE_MONITORING.LIVEKIT_TOKEN, { submission_id: targetSubmissionId })
       .then(({ data }) => {
         if (!active) return;
-        console.warn(`[LiveKit] Viewer: token received, connecting to ${CONFIG.LIVEKIT_URL}`);
-        // autoSubscribe: false — admin explicitly subscribes only to the selected
-        // candidate's screen track. Without this, LiveKit auto-subscribes to every
-        // participant in the room (all candidates), wasting bandwidth at scale.
+        // autoSubscribe: false — subscribe to the screen track only, never camera/mic.
         return room.connect(CONFIG.LIVEKIT_URL, data.data.token as string, {
           autoSubscribe: false,
         });
@@ -327,23 +274,12 @@ export function useLiveKitViewer({ workspaceId, targetSubmissionId }: ViewerOpti
     return () => {
       active = false;
       room.removeAllListeners();
-      room.disconnect();
-      roomRef.current = null;
+      void room.disconnect();
       setScreenTrack(null);
       setIsConnected(false);
       setConnectionError(null);
     };
-  }, [workspaceId]);
-
-  // ── Target candidate switch — resync subscriptions without reconnecting ──────
-  // Runs when admin selects a different candidate (or when room first connects).
-  // syncSubscriptions unsubscribes the old candidate → TrackUnsubscribed clears
-  // screenTrack. Subscribing new candidate → TrackSubscribed sets screenTrack.
-  useEffect(() => {
-    const room = roomRef.current;
-    if (!room || !isConnected) return;
-    syncSubscriptions(room, targetSubmissionId);
-  }, [targetSubmissionId, isConnected]);
+  }, [targetSubmissionId]);
 
   return { screenTrack, isConnected, connectionError };
 }

@@ -178,4 +178,24 @@ describe("InstructionsPage", () => {
     await waitFor(() => expect(screen.getByText(/general instructions/i)).toBeInTheDocument());
     expect(screen.getByText(/stable internet connection/i)).toBeInTheDocument();
   });
+
+  describe("new-assessment approval", () => {
+    it("shows the approval screen (and no assessment details) when the API answers access_request", async () => {
+      mockGet.mockResolvedValue({
+        status: 202,
+        data: {
+          data: {
+            access_request: {
+              status: "pending",
+              requested_at: "2024-01-01T10:00:00Z",
+              expires_at: "2024-01-16T10:00:00Z",
+            },
+          },
+        },
+      });
+      renderPage();
+      expect(await screen.findByText("Approval Required")).toBeInTheDocument();
+      expect(screen.queryByText("JavaScript Test")).not.toBeInTheDocument();
+    });
+  });
 });

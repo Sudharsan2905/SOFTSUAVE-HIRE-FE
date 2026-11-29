@@ -14,6 +14,7 @@ import { useClickOutside } from "@/hooks/useClickOutside";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { ROUTES } from "@/constants/routes";
 import styles from "./NotificationDropdown.module.css";
+import { IconBell } from "@/assets/icons";
 
 interface Props {
   readonly anchorRef: React.RefObject<HTMLButtonElement>;
@@ -39,7 +40,7 @@ function EmptyState() {
   return (
     <li className={styles.empty}>
       <span className={styles.emptyIcon} aria-hidden="true">
-        🔔
+        <IconBell size={28} />
       </span>
       <p className={styles.emptyText}>You&apos;re all caught up!</p>
       <p className={styles.emptySubtext}>No notifications yet.</p>

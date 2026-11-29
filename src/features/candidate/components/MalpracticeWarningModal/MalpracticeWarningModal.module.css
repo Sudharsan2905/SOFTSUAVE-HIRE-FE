@@ -33,6 +33,7 @@
   margin-bottom: 0.5rem;
 }
 .warningIcon {
+  display: inline-flex;
   font-size: 2rem;
 }
 .title {

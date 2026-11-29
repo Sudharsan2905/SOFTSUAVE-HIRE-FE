@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "../../../../store/hooks";
 import { dismissWarning } from "../../../../store/slices/proctoringSlice";
 import styles from "./MalpracticeWarningModal.module.css";
+import { IconAlertTriangle } from "@/assets/icons";
 
 export function MalpracticeWarningModal() {
   const dispatch = useAppDispatch();
@@ -20,7 +21,9 @@ export function MalpracticeWarningModal() {
     <div className={styles.overlay} role="alert">
       <div className={styles.modal}>
         <div className={styles.iconWrapper}>
-          <span className={styles.warningIcon}>⚠</span>
+          <span className={styles.warningIcon}>
+            <IconAlertTriangle size={28} />
+          </span>
         </div>
         <h3 className={styles.title}>Warning</h3>
         <p className={styles.message}>{warningMessage}</p>

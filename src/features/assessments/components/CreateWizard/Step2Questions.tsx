@@ -145,11 +145,7 @@ export function Step2Questions({ draft, currentRound, onUpdateQuestions }: Reado
               {selectedIds.length} / {round.question_count} required
             </span>
             {availableQuestions.length > 0 && (
-              <button
-                type="button"
-                className={styles.paneAction}
-                onClick={handleSelectAll}
-              >
+              <button type="button" className={styles.paneAction} onClick={handleSelectAll}>
                 Select All
               </button>
             )}
@@ -184,11 +180,7 @@ export function Step2Questions({ draft, currentRound, onUpdateQuestions }: Reado
         <div className={styles.paneHeader}>
           <h3 className={styles.paneTitle}>Knowledge Vault</h3>
           {selectedIds.length > 0 && (
-            <button
-              type="button"
-              className={styles.paneAction}
-              onClick={handleUnselectAll}
-            >
+            <button type="button" className={styles.paneAction} onClick={handleUnselectAll}>
               Unselect All
             </button>
           )}

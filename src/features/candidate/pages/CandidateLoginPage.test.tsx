@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 import CandidateLoginPage from "./CandidateLoginPage";
 import { renderWithProviders } from "@/test/utils";
 
-vi.mock("@/assets/favicon.svg", () => ({ default: "/logo.svg" }));
 vi.mock("@/utils/api", () => ({
   api: {
     post: vi.fn(),
@@ -43,6 +42,27 @@ beforeEach(() => {
 });
 
 describe("CandidateLoginPage", () => {
+  it("shows the company name at the top of the card and names the portal in the sub text", () => {
+    renderWithProviders(<CandidateLoginPage />);
+    expect(screen.getByRole("heading", { name: /softsuave/i })).toBeInTheDocument();
+    expect(screen.getByText("Interview Portal")).toBeInTheDocument();
+  });
+
+  it("labels the inputs for assistive tech", () => {
+    renderWithProviders(<CandidateLoginPage />);
+    expect(screen.getByLabelText("Email address")).toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toBeInTheDocument();
+  });
+
+  it("shows a register link", () => {
+    renderWithProviders(<CandidateLoginPage />);
+    expect(screen.queryByText(/secure & verified access/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /register here/i })).toHaveAttribute(
+      "href",
+      "/candidate/register"
+    );
+  });
+
   it("renders username and password inputs", () => {
     renderWithProviders(<CandidateLoginPage />);
     expect(screen.getByPlaceholderText("Enter your email address")).toBeInTheDocument();
@@ -106,5 +126,26 @@ describe("CandidateLoginPage", () => {
     await userEvent.type(screen.getByPlaceholderText("Enter your password"), "Password1!");
     await userEvent.click(screen.getByRole("button", { name: /login now/i }));
     await waitFor(() => expect(mockPost).toHaveBeenCalled());
+  });
+});
+
+describe("AuthHeroLayout", () => {
+  it("renders the headline around the routed card", async () => {
+    const { MemoryRouter, Routes, Route } = await import("react-router-dom");
+    const { render } = await import("@testing-library/react");
+    const { AuthHeroLayout } = await import("./CandidateLoginPage");
+    render(
+      <MemoryRouter initialEntries={["/x"]}>
+        <Routes>
+          <Route element={<AuthHeroLayout />}>
+            <Route path="/x" element={<p>routed card</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(screen.getByText("routed card")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(
+      "Your Next Opportunity Starts Here"
+    );
   });
 });

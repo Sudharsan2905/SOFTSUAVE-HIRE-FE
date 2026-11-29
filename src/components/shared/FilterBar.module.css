@@ -109,7 +109,9 @@
   font-weight: 600;
   color: var(--text-secondary);
   cursor: pointer;
-  transition: color 0.15s ease, background 0.15s ease;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
   white-space: nowrap;
 }
 .tab:hover {
@@ -139,7 +141,9 @@
   color: var(--text-secondary);
   border-radius: 10px;
   padding: 2px 7px;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
 /* ── Refresh icon button ─────────────────────────────────────── */

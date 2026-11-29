@@ -18,6 +18,21 @@ export const SubmissionStatus = {
 } as const;
 export type SubmissionStatus = (typeof SubmissionStatus)[keyof typeof SubmissionStatus];
 
+export const AccessRequestStatus = {
+  PENDING: "pending",
+  APPROVED: "approved",
+} as const;
+export type AccessRequestStatus = (typeof AccessRequestStatus)[keyof typeof AccessRequestStatus];
+
+export const AccessGateStatus = {
+  PENDING: "pending",
+  COOLDOWN: "cooldown",
+  APPROVED: "approved",
+  NONE: "none",
+  NOT_REQUIRED: "not_required",
+} as const;
+export type AccessGateStatus = (typeof AccessGateStatus)[keyof typeof AccessGateStatus];
+
 export const MalpracticeType = {
   TAB_SWITCH: "tab_switch",
   FULLSCREEN_EXIT: "fullscreen_exit",

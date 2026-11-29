@@ -1,9 +1,14 @@
 import React from "react";
 import logoUrl from "@/assets/favicon.svg";
-import { IconTime, IconInvalid, IconNotStarted } from "@/assets/icons";
+import { IconTime, IconInvalid, IconNotStarted, IconHourglass } from "@/assets/icons";
 import styles from "./LinkStatusScreen.module.css";
 
-export type LinkStatus = "not_started" | "expired" | "invalid";
+export type LinkStatus =
+  | "not_started"
+  | "expired"
+  | "invalid"
+  | "approval_pending"
+  | "approval_declined";
 
 const COPY: Record<LinkStatus, { title: string; fallbackDesc: string }> = {
   expired: {
@@ -13,6 +18,14 @@ const COPY: Record<LinkStatus, { title: string; fallbackDesc: string }> = {
   not_started: {
     title: "Interview Not Started",
     fallbackDesc: "This interview link will become active at the scheduled time.",
+  },
+  approval_pending: {
+    title: "Approval Required",
+    fallbackDesc: "An administrator needs to approve your access to this assessment.",
+  },
+  approval_declined: {
+    title: "Request Not Approved",
+    fallbackDesc: "Your request for this assessment was not approved.",
   },
   invalid: {
     title: "Invalid Link",
@@ -24,15 +37,24 @@ const STATUS_ICON: Record<LinkStatus, React.ReactNode> = {
   not_started: <IconNotStarted size={42} />,
   expired: <IconTime size={40} />,
   invalid: <IconInvalid size={40} />,
+  approval_pending: <IconHourglass size={40} />,
+  approval_declined: <IconInvalid size={40} />,
 };
 
 interface LinkStatusScreenProps {
   status: LinkStatus;
   message?: string;
   startTime?: string;
+  /** Extra content under the message (details, actions). */
+  children?: React.ReactNode;
 }
 
-export function LinkStatusScreen({ status, message, startTime }: Readonly<LinkStatusScreenProps>) {
+export function LinkStatusScreen({
+  status,
+  message,
+  startTime,
+  children,
+}: Readonly<LinkStatusScreenProps>) {
   const { title, fallbackDesc } = COPY[status];
   return (
     <div className={styles.page}>
@@ -52,6 +74,8 @@ export function LinkStatusScreen({ status, message, startTime }: Readonly<LinkSt
         {status === "not_started" && startTime && (
           <p className={styles.time}>Starts: {new Date(startTime).toLocaleString()}</p>
         )}
+
+        {children}
       </div>
     </div>
   );

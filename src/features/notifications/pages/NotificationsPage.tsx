@@ -15,6 +15,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { Button } from "@/components/ui/Button";
 import { usePagination } from "@/hooks/usePagination";
 import styles from "./NotificationsPage.module.css";
+import { IconBell } from "@/assets/icons";
 
 const PAGE_SIZE = 15;
 
@@ -60,7 +61,7 @@ export default function NotificationsPage() {
       return (
         <div className={styles.empty}>
           <div className={styles.emptyIcon} aria-hidden="true">
-            🔔
+            <IconBell size={32} />
           </div>
           <p className={styles.emptyTitle}>No notifications</p>
           <p className={styles.emptySubtext}>

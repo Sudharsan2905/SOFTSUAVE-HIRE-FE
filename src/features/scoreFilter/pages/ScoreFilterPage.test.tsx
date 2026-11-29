@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, fireEvent, within } from "@testing-library/react";
+import { format } from "date-fns";
 import ScoreFilterPage from "./ScoreFilterPage";
 import { renderWithProviders } from "@/test/utils";
 
@@ -170,7 +171,7 @@ describe("ScoreFilterPage", () => {
   it("shows the title and an empty state until an assessment is picked", async () => {
     renderWithProviders(<ScoreFilterPage />);
 
-    expect(screen.getByTestId("header-title")).toHaveTextContent("Score Filter");
+    expect(screen.getByTestId("header-title")).toHaveTextContent("Candidate Results");
     expect(screen.getByText("Select one or more assessments")).toBeInTheDocument();
     await waitFor(() =>
       expect(mockGet).toHaveBeenCalledWith(
@@ -178,6 +179,45 @@ describe("ScoreFilterPage", () => {
       )
     );
     expect(scoreFilterCalls()).toHaveLength(0);
+  });
+
+  it("keeps the count cards above the filters, even before an assessment is picked", () => {
+    renderWithProviders(<ScoreFilterPage />);
+
+    const submissions = screen.getByText("Submissions");
+    const assessments = screen.getByLabelText("Assessments");
+    expect(
+      submissions.compareDocumentPosition(assessments) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(screen.getByText("Incomplete")).toBeInTheDocument();
+  });
+
+  it("no longer shows the helper text under the pass percentage and result filters", () => {
+    renderWithProviders(<ScoreFilterPage />);
+
+    expect(screen.queryByText("Leave empty to list everyone")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Enter a pass percentage to filter Passed / Failed")
+    ).not.toBeInTheDocument();
+  });
+
+  it("sends the chosen start date range to the list and the export", async () => {
+    renderWithProviders(<ScoreFilterPage />);
+    await pick("Python");
+    await screen.findByText("Asha K");
+
+    fireEvent.click(screen.getByText("Any date"));
+    const now = new Date();
+    const day = (d: number) => format(new Date(now.getFullYear(), now.getMonth(), d), "PPP");
+    fireEvent.click(screen.getByLabelText(day(3)));
+    fireEvent.click(screen.getByLabelText(day(5)));
+
+    const month = format(now, "yyyy-MM");
+    await waitFor(() => {
+      const url = lastScoreFilterCall();
+      expect(url.searchParams.get("from_date")).toBe(`${month}-03`);
+      expect(url.searchParams.get("to_date")).toBe(`${month}-05`);
+    });
   });
 
   it("loads entries for every selected assessment, with no pass percentage by default", async () => {

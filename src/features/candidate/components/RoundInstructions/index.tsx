@@ -5,6 +5,7 @@ import { Modal } from "@/components/ui/Modal";
 import { RoundConfig } from "@/types";
 
 import styles from "./RoundInstructions.module.css";
+import { IconCheck } from "@/assets/icons";
 
 interface RoundInstructionsProps {
   isOpen: boolean;
@@ -68,7 +69,9 @@ export function RoundInstructions({
               key={`progress-step-${roundNum}`}
               className={`${styles.progressStep} ${getProgressStepClass(roundNum, roundNumber)}`}
             >
-              <div className={styles.stepCircle}>{roundNum < roundNumber ? "✓" : roundNum}</div>
+              <div className={styles.stepCircle}>
+                {roundNum < roundNumber ? <IconCheck size={14} /> : roundNum}
+              </div>
               <span className={styles.stepLabel}>Round {roundNum}</span>
             </div>
           ))}
@@ -108,9 +111,7 @@ export function RoundInstructions({
           )}
         </ul>
 
-        {motivationalText && (
-          <p className={styles.motivationalText}>{motivationalText}</p>
-        )}
+        {motivationalText && <p className={styles.motivationalText}>{motivationalText}</p>}
       </div>
     </Modal>
   );

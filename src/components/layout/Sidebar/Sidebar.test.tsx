@@ -8,10 +8,16 @@ vi.mock("@/assets/favicon.svg", () => ({ default: "/logo.svg" }));
 vi.mock("@/assets/icons", () => ({
   IconQuestionBank: () => <svg data-testid="icon-vault" />,
   IconAssessment: () => <svg data-testid="icon-assessment" />,
-  IconFilter: () => <svg data-testid="icon-filter" />,
+  IconChartBar: () => <svg data-testid="icon-chart-bar" />,
+  IconUserSetting: () => <svg data-testid="icon-user-setting" />,
   IconLiveInterview: () => <svg data-testid="icon-live" />,
   IconUsers: () => <svg data-testid="icon-users" />,
   IconDotsVertical: () => <svg data-testid="icon-dots" />,
+  IconUserCheck: () => <svg data-testid="icon-user-check" />,
+}));
+const mockPending = vi.hoisted(() => vi.fn((_ws?: string) => 0));
+vi.mock("@/features/accessRequests/hooks/usePendingAccessRequestCount", () => ({
+  usePendingAccessRequestCount: (ws?: string) => mockPending(ws),
 }));
 vi.mock("../WorkspaceSwitcher", () => ({
   WorkspaceSwitcher: ({ collapsed }: { collapsed: boolean }) => (
@@ -37,6 +43,15 @@ function makeAuthState(user = makeAdminUser()) {
     accessToken: null,
     refreshToken: null,
   };
+}
+
+function renderSidebar() {
+  return renderWithProviders(<Sidebar />, {
+    preloadedState: {
+      auth: makeAuthState(),
+      workspace: { activeWorkspace: workspace, workspaces: [workspace] },
+    },
+  });
 }
 
 describe("Sidebar", () => {
@@ -104,7 +119,7 @@ describe("Sidebar", () => {
     expect(screen.queryByText("Assessments")).not.toBeInTheDocument();
   });
 
-  it("renders Score Filter link directly below Assessments, scoped to the workspace", () => {
+  it("renders Candidate Results link directly below Assessments, scoped to the workspace", () => {
     renderWithProviders(<Sidebar />, {
       preloadedState: {
         auth: makeAuthState(),
@@ -112,21 +127,21 @@ describe("Sidebar", () => {
       },
     });
     const assessments = screen.getByRole("link", { name: "Assessments" });
-    const scoreFilter = screen.getByRole("link", { name: "Score Filter" });
+    const scoreFilter = screen.getByRole("link", { name: "Candidate Results" });
 
-    expect(scoreFilter).toHaveAttribute("href", "/workspaces/ws-1/score-filter");
+    expect(scoreFilter).toHaveAttribute("href", "/workspaces/ws-1/candidate-results");
     expect(assessments.compareDocumentPosition(scoreFilter)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(assessments.parentElement?.parentElement).toBe(scoreFilter.parentElement?.parentElement);
   });
 
-  it("does not render Score Filter link when there is no activeWorkspace", () => {
+  it("does not render Candidate Results link when there is no activeWorkspace", () => {
     renderWithProviders(<Sidebar />, {
       preloadedState: {
         auth: makeAuthState(),
         workspace: { activeWorkspace: null, workspaces: [] },
       },
     });
-    expect(screen.queryByText("Score Filter")).not.toBeInTheDocument();
+    expect(screen.queryByText("Candidate Results")).not.toBeInTheDocument();
   });
 
   it("renders Users link for super admin", () => {
@@ -233,5 +248,50 @@ describe("Sidebar", () => {
       },
     });
     expect(screen.getByRole("navigation", { name: /main navigation/i })).toBeInTheDocument();
+  });
+
+  describe("Access Requests link", () => {
+    it("lives in the Workspace section and points at the active workspace", () => {
+      mockPending.mockReturnValue(0);
+      renderSidebar();
+      const link = screen.getByRole("link", { name: /access requests/i });
+      expect(link).toHaveAttribute("href", "/workspaces/ws-1/access-requests");
+      expect(screen.getByTestId("icon-user-check")).toBeInTheDocument();
+    });
+
+    it("is hidden when there is no active workspace (it is a workspace-level feature)", () => {
+      renderWithProviders(<Sidebar />, {
+        preloadedState: {
+          auth: makeAuthState(),
+          workspace: { activeWorkspace: null, workspaces: [] },
+        },
+      });
+      expect(screen.queryByText("Access Requests")).not.toBeInTheDocument();
+    });
+
+    it("asks for the count of the active workspace only", () => {
+      mockPending.mockClear();
+      renderSidebar();
+      expect(mockPending).toHaveBeenCalledWith("ws-1");
+    });
+
+    it("is shown without a badge when nothing is pending", () => {
+      mockPending.mockReturnValue(0);
+      renderSidebar();
+      expect(screen.getByText("Access Requests")).toBeInTheDocument();
+      expect(screen.queryByLabelText(/pending access requests/i)).not.toBeInTheDocument();
+    });
+
+    it("shows the pending count badge", () => {
+      mockPending.mockReturnValue(4);
+      renderSidebar();
+      expect(screen.getByLabelText("4 pending access requests")).toHaveTextContent("4");
+    });
+
+    it("caps the badge at 99+", () => {
+      mockPending.mockReturnValue(250);
+      renderSidebar();
+      expect(screen.getByLabelText("250 pending access requests")).toHaveTextContent("99+");
+    });
   });
 });
