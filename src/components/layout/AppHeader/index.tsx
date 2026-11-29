@@ -72,13 +72,7 @@ export function AppHeader() {
       <header className={styles.header}>
         {/* Left — logo (mobile only) + greeting */}
         <div className={styles.left}>
-          <img
-            src={logoUrl}
-            className={styles.mobileLogo}
-            width={31}
-            height={31}
-            alt="Talentia"
-          />
+          <img src={logoUrl} className={styles.mobileLogo} width={31} height={31} alt="Talentia" />
           <h2 className={styles.greeting}>
             Welcome,{" "}
             <span className={styles.greetingName}>{user?.first_name ?? fullName ?? "Admin"}</span>

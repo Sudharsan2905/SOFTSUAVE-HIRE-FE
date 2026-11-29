@@ -37,6 +37,7 @@ const ScoreFilterPage = lazy(() => import("@/features/scoreFilter/pages/ScoreFil
 const CandidateDetailsPage = lazy(() => import("@/features/candidate/pages/CandidateDetailsPage"));
 const LiveMonitoringPage = lazy(() => import("@/features/liveMonitoring/pages/LiveMonitoringPage"));
 const UsersPage = lazy(() => import("@/features/users/pages/UsersPage"));
+const AccessRequestsPage = lazy(() => import("@/features/accessRequests/pages/AccessRequestsPage"));
 const CandidatesPage = lazy(() => import("@/features/candidates/pages/CandidatesPage"));
 const CandidateProfilePage = lazy(() => import("@/features/candidates/pages/CandidateProfilePage"));
 const UserProfilePage = lazy(() => import("@/features/profile/pages/UserProfilePage"));
@@ -113,6 +114,7 @@ export default function App() {
           <Route path={ROUTES.ADMIN.ASSESSMENT_DETAIL} element={<AssessmentDetailPage />} />
           <Route path={ROUTES.ADMIN.CANDIDATE_DETAIL} element={<CandidateDetailsPage />} />
           <Route path={ROUTES.ADMIN.CANDIDATES} element={<CandidatesPage />} />
+          <Route path={ROUTES.ADMIN.ACCESS_REQUESTS} element={<AccessRequestsPage />} />
           <Route path={ROUTES.ADMIN.CANDIDATE_PROFILE} element={<CandidateProfilePage />} />
           <Route
             element={

@@ -8,14 +8,16 @@ import { Tooltip } from "@/components/ui/Tooltip";
 import {
   IconQuestionBank,
   IconAssessment,
-  IconFilter,
+  IconChartBar,
   IconLiveInterview,
   IconUsers,
   IconUserSetting,
   IconDotsVertical,
+  IconUserCheck,
 } from "@/assets/icons";
 import { UserRole } from "@/types";
 import { ROUTES } from "@/constants/routes";
+import { usePendingAccessRequestCount } from "@/features/accessRequests/hooks/usePendingAccessRequestCount";
 
 const COLLAPSED_KEY = "talentia_sidebar_collapsed";
 const COLLAPSED_WIDTH = 65;
@@ -44,6 +46,7 @@ export function Sidebar() {
   const user = useAppSelector((s) => s.auth.user);
   const { activeWorkspace } = useAppSelector((s) => s.workspace);
   const isSuperAdmin = user?.role === UserRole.SUPER_ADMIN;
+  const pendingRequests = usePendingAccessRequestCount(activeWorkspace?.id);
 
   const [collapsed, setCollapsed] = useState(
     () => sessionStorage.getItem(COLLAPSED_KEY) === "true"
@@ -104,13 +107,38 @@ export function Sidebar() {
                 {!collapsed && <span>Assessments</span>}
               </NavLink>
             </Tooltip>
-            <Tooltip content="Score Filter" placement="right" disabled={!collapsed}>
+            <Tooltip content="Candidate Results" placement="right" disabled={!collapsed}>
               <NavLink
                 to={ROUTES.ADMIN.scoreFilter(activeWorkspace.id)}
                 className={({ isActive }) => `${styles.navItem} ${isActive ? styles.active : ""}`}
               >
-                <IconFilter size={22} />
-                {!collapsed && <span>Score Filter</span>}
+                <IconChartBar size={22} />
+                {!collapsed && <span>Candidate Results</span>}
+              </NavLink>
+            </Tooltip>
+            <Tooltip
+              content={
+                pendingRequests > 0
+                  ? `Access Requests (${pendingRequests} pending)`
+                  : "Access Requests"
+              }
+              placement="right"
+              disabled={!collapsed}
+            >
+              <NavLink
+                to={ROUTES.ADMIN.accessRequests(activeWorkspace.id)}
+                className={({ isActive }) => `${styles.navItem} ${isActive ? styles.active : ""}`}
+              >
+                <IconUserCheck size={20} />
+                {!collapsed && <span>Access Requests</span>}
+                {pendingRequests > 0 && (
+                  <span
+                    className={styles.navBadge}
+                    aria-label={`${pendingRequests} pending access requests`}
+                  >
+                    {pendingRequests > 99 ? "99+" : pendingRequests}
+                  </span>
+                )}
               </NavLink>
             </Tooltip>
           </div>

@@ -130,6 +130,28 @@ function makeSingleSubmission(overrides: object = {}) {
   };
 }
 
+/**
+ * Route GET calls by URL (the page fires the submissions list first and loads the assessment
+ * record + stat counts in the background, so call order is not a stable contract).
+ */
+function routeGet(
+  assessment: object,
+  submissions: object,
+  exportResult?: { resolve: object } | { reject: Error }
+) {
+  mockGet.mockImplementation((url: string) => {
+    if (url.includes("/export")) {
+      if (exportResult && "reject" in exportResult) return Promise.reject(exportResult.reject);
+      return Promise.resolve(exportResult?.resolve ?? { data: { data: [] } });
+    }
+    if (url.includes("/access-requests"))
+      return Promise.resolve({ data: { data: { requests: [], pagination: null } } });
+    if (url.includes("/submissions/stats")) return Promise.resolve({ data: { data: null } });
+    if (url.includes("/submissions")) return Promise.resolve(submissions);
+    return Promise.resolve(assessment);
+  });
+}
+
 const renderPage = () =>
   renderWithProviders(<AssessmentDetailPage />, {
     preloadedState: {
@@ -163,9 +185,7 @@ describe("AssessmentDetailPage", () => {
   });
 
   it("renders submissions table rows", async () => {
-    mockGet
-      .mockResolvedValueOnce(makeAssessmentResponse())
-      .mockResolvedValueOnce(makeSubmissionsResponse([makeSingleSubmission()]));
+    routeGet(makeAssessmentResponse(), makeSubmissionsResponse([makeSingleSubmission()]));
     renderPage();
     await waitFor(() => expect(screen.getByText("Alice Smith")).toBeInTheDocument());
     expect(screen.getByText("alice@example.com")).toBeInTheDocument();
@@ -184,9 +204,7 @@ describe("AssessmentDetailPage", () => {
   });
 
   it("fetches assessment detail on mount", async () => {
-    mockGet
-      .mockResolvedValueOnce(makeAssessmentResponse())
-      .mockResolvedValueOnce(makeSubmissionsResponse([]));
+    routeGet(makeAssessmentResponse(), makeSubmissionsResponse([]));
     renderPage();
     await waitFor(() => expect(mockGet).toHaveBeenCalled());
     const calls = mockGet.mock.calls.map((c) => c[0] as string);
@@ -220,11 +238,10 @@ describe("AssessmentDetailPage", () => {
   // Score percentage display
   // -------------------------------------------------------------------------
   it("shows score percentage for a submission with score_percentage=85.5", async () => {
-    mockGet
-      .mockResolvedValueOnce(makeAssessmentResponse())
-      .mockResolvedValueOnce(
-        makeSubmissionsResponse([makeSingleSubmission({ score_percentage: 85.5 })])
-      );
+    routeGet(
+      makeAssessmentResponse(),
+      makeSubmissionsResponse([makeSingleSubmission({ percentage: 85.5 })])
+    );
     renderPage();
     await waitFor(() => expect(screen.getByText("85.5%")).toBeInTheDocument());
   });
@@ -233,11 +250,10 @@ describe("AssessmentDetailPage", () => {
   // Status badge
   // -------------------------------------------------------------------------
   it("shows 'Completed' status badge for a completed submission", async () => {
-    mockGet
-      .mockResolvedValueOnce(makeAssessmentResponse())
-      .mockResolvedValueOnce(
-        makeSubmissionsResponse([makeSingleSubmission({ status: "completed" })])
-      );
+    routeGet(
+      makeAssessmentResponse(),
+      makeSubmissionsResponse([makeSingleSubmission({ status: "completed" })])
+    );
     renderPage();
     await waitFor(() => expect(screen.getByText("Completed")).toBeInTheDocument());
   });
@@ -246,21 +262,19 @@ describe("AssessmentDetailPage", () => {
   // Malpractice count
   // -------------------------------------------------------------------------
   it("displays malpractice count in the table", async () => {
-    mockGet
-      .mockResolvedValueOnce(makeAssessmentResponse())
-      .mockResolvedValueOnce(
-        makeSubmissionsResponse([makeSingleSubmission({ malpractice_count: 2 })])
-      );
+    routeGet(
+      makeAssessmentResponse(),
+      makeSubmissionsResponse([makeSingleSubmission({ malpractice_count: 2 })])
+    );
     renderPage();
     await waitFor(() => expect(screen.getByText("2 / 3")).toBeInTheDocument());
   });
 
   it("displays zero malpractice count when not provided", async () => {
-    mockGet
-      .mockResolvedValueOnce(makeAssessmentResponse())
-      .mockResolvedValueOnce(
-        makeSubmissionsResponse([makeSingleSubmission({ malpractice_count: null })])
-      );
+    routeGet(
+      makeAssessmentResponse(),
+      makeSubmissionsResponse([makeSingleSubmission({ malpractice_count: null })])
+    );
     renderPage();
     await waitFor(() => expect(screen.getByText("0 / 3")).toBeInTheDocument());
   });
@@ -269,9 +283,7 @@ describe("AssessmentDetailPage", () => {
   // Share button opens ShareWizardModal
   // -------------------------------------------------------------------------
   it("share button opens ShareWizardModal after assessment loads", async () => {
-    mockGet
-      .mockResolvedValueOnce(makeAssessmentResponse())
-      .mockResolvedValueOnce(makeSubmissionsResponse([]));
+    routeGet(makeAssessmentResponse(), makeSubmissionsResponse([]));
     renderPage();
     // Wait for assessment to be fetched so Share button becomes enabled
     await waitFor(() => expect(screen.queryByTestId("share-wizard")).not.toBeInTheDocument());
@@ -285,11 +297,10 @@ describe("AssessmentDetailPage", () => {
   // ShareWizardModal closes via onClose
   // -------------------------------------------------------------------------
   it("ShareWizardModal closes when its onClose callback is called", async () => {
-    mockGet
-      .mockResolvedValueOnce(makeAssessmentResponse())
-      .mockResolvedValueOnce(makeSubmissionsResponse([]));
+    routeGet(makeAssessmentResponse(), makeSubmissionsResponse([]));
     renderPage();
-    await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2));
+    // list first, then the assessment record + stat counts + access requests in the background
+    await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(4));
     // Open modal
     fireEvent.click(screen.getByRole("button", { name: /share/i }));
     await waitFor(() => expect(screen.getByTestId("share-wizard")).toBeInTheDocument());
@@ -316,9 +327,7 @@ describe("AssessmentDetailPage", () => {
         candidate: { id: "c3", first_name: "Carol", last_name: "C", email: "c@x.com" },
       }),
     ];
-    mockGet
-      .mockResolvedValueOnce(makeAssessmentResponse())
-      .mockResolvedValueOnce(makeSubmissionsResponse(subs));
+    routeGet(makeAssessmentResponse(), makeSubmissionsResponse(subs));
     renderPage();
     await waitFor(() => expect(screen.getByText("Alice A")).toBeInTheDocument());
     expect(screen.getByText("Bob B")).toBeInTheDocument();
@@ -344,9 +353,7 @@ describe("AssessmentDetailPage", () => {
   // Submission row action — navigate to candidate detail
   // -------------------------------------------------------------------------
   it("clicking the candidate details action navigates to candidate detail page", async () => {
-    mockGet
-      .mockResolvedValueOnce(makeAssessmentResponse())
-      .mockResolvedValueOnce(makeSubmissionsResponse([makeSingleSubmission()]));
+    routeGet(makeAssessmentResponse(), makeSubmissionsResponse([makeSingleSubmission()]));
     renderPage();
     await waitFor(() => expect(screen.getByText("Alice Smith")).toBeInTheDocument());
     const detailBtn = screen.getByRole("button", { name: /view candidate details/i });
@@ -360,22 +367,22 @@ describe("AssessmentDetailPage", () => {
   // Submission without score shows fallback dash
   // -------------------------------------------------------------------------
   it("shows '—' when submission has no score_percentage", async () => {
-    mockGet
-      .mockResolvedValueOnce(makeAssessmentResponse())
-      .mockResolvedValueOnce(
-        makeSubmissionsResponse([makeSingleSubmission({ score_percentage: null })])
-      );
+    routeGet(
+      makeAssessmentResponse(),
+      makeSubmissionsResponse([makeSingleSubmission({ percentage: null })])
+    );
     renderPage();
     await waitFor(() => expect(screen.getByText("Alice Smith")).toBeInTheDocument());
     // The em-dash character rendered when pct is null
-    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
   });
 
   // -------------------------------------------------------------------------
   // Pagination renders with correct total
   // -------------------------------------------------------------------------
   it("renders pagination component when submissions exist", async () => {
-    mockGet.mockResolvedValueOnce(makeAssessmentResponse()).mockResolvedValueOnce(
+    routeGet(
+      makeAssessmentResponse(),
       makeSubmissionsResponseWithPagination([makeSingleSubmission()], {
         page: 1,
         page_size: 10,
@@ -408,14 +415,13 @@ describe("AssessmentDetailPage", () => {
   // -------------------------------------------------------------------------
   // "In Progress" status badge label
   // -------------------------------------------------------------------------
-  it("shows 'In Progress' status badge for an in_progress submission", async () => {
-    mockGet
-      .mockResolvedValueOnce(makeAssessmentResponse())
-      .mockResolvedValueOnce(
-        makeSubmissionsResponse([makeSingleSubmission({ status: "in_progress" })])
-      );
+  it("shows 'Attending' status badge for an in_progress submission", async () => {
+    routeGet(
+      makeAssessmentResponse(),
+      makeSubmissionsResponse([makeSingleSubmission({ status: "in_progress" })])
+    );
     renderPage();
-    await waitFor(() => expect(screen.getByText("In Progress")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Attending")).toBeInTheDocument());
   });
 
   // -------------------------------------------------------------------------
@@ -423,9 +429,10 @@ describe("AssessmentDetailPage", () => {
   // -------------------------------------------------------------------------
   it("shows current_round / total_rounds when assessment has rounds", async () => {
     // assessment has 2 rounds
-    mockGet
-      .mockResolvedValueOnce(makeAssessmentResponse()) // rounds: [{id:"r1"},{id:"r2"}]
-      .mockResolvedValueOnce(makeSubmissionsResponse([makeSingleSubmission({ current_round: 1 })]));
+    routeGet(
+      makeAssessmentResponse(),
+      makeSubmissionsResponse([makeSingleSubmission({ current_round: 1 })])
+    );
     renderPage();
     await waitFor(() => expect(screen.getByText("1 / 2")).toBeInTheDocument());
   });
@@ -472,11 +479,8 @@ describe("AssessmentDetailPage", () => {
     const toFileMock = vi.fn().mockResolvedValue(undefined);
     mockWriteXlsxFile.mockReturnValue({ toFile: toFileMock });
 
-    mockGet
-      .mockResolvedValueOnce(makeAssessmentResponse())
-      .mockResolvedValueOnce(makeSubmissionsResponse([]))
-      // third call: export endpoint
-      .mockResolvedValueOnce({
+    routeGet(makeAssessmentResponse(), makeSubmissionsResponse([]), {
+      resolve: {
         data: {
           data: [
             {
@@ -489,12 +493,15 @@ describe("AssessmentDetailPage", () => {
             },
           ],
         },
-      });
+      },
+    });
 
     renderPage();
     await waitFor(() => expect(screen.getByTestId("filter-bar")).toBeInTheDocument());
 
+    // Export is a dropdown: open it, then choose "Export All".
     fireEvent.click(screen.getByRole("button", { name: /export/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /export all/i }));
 
     await waitFor(() => expect(toFileMock).toHaveBeenCalledWith("My Assessment_submissions.xlsx"));
   });
@@ -506,17 +513,47 @@ describe("AssessmentDetailPage", () => {
     const toFileMock = vi.fn().mockResolvedValue(undefined);
     mockWriteXlsxFile.mockReturnValue({ toFile: toFileMock });
 
-    mockGet
-      .mockResolvedValueOnce(makeAssessmentResponse())
-      .mockResolvedValueOnce(makeSubmissionsResponse([]))
-      // third call: export endpoint fails
-      .mockRejectedValueOnce(new Error("Export failed"));
+    routeGet(makeAssessmentResponse(), makeSubmissionsResponse([]), {
+      reject: new Error("Export failed"),
+    });
 
     renderPage();
     await waitFor(() => expect(screen.getByTestId("filter-bar")).toBeInTheDocument());
 
+    // Export is a dropdown: open it, then choose "Export All".
     fireEvent.click(screen.getByRole("button", { name: /export/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /export all/i }));
 
     await waitFor(() => expect(mockToastError).toHaveBeenCalled());
+  });
+
+  describe("assessment record and stats load in the background", () => {
+    it("requests the submissions list first, then the assessment + stats", async () => {
+      let resolveList: (v: unknown) => void = () => undefined;
+      mockGet.mockImplementation((url: string) => {
+        if (url.includes("/submissions/stats")) return Promise.resolve({ data: { data: null } });
+        if (url.includes("/submissions")) return new Promise((r) => (resolveList = r));
+        return Promise.resolve(makeAssessmentResponse());
+      });
+      renderPage();
+      await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(1));
+      expect(mockGet.mock.calls[0][0]).toContain("/submissions?");
+
+      resolveList(makeSubmissionsResponse([]));
+      await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(4));
+      const urls = mockGet.mock.calls.map((c) => c[0] as string);
+      expect(urls.some((u) => u.includes("/submissions/stats"))).toBe(true);
+    });
+
+    it("renders the table while the stats request is still pending", async () => {
+      mockGet.mockImplementation((url: string) => {
+        if (url.includes("/submissions/stats")) return new Promise(() => undefined);
+        if (url.includes("/submissions"))
+          return Promise.resolve(makeSubmissionsResponse([makeSingleSubmission()]));
+        return Promise.resolve(makeAssessmentResponse());
+      });
+      renderPage();
+      expect(await screen.findByText("Alice Smith")).toBeInTheDocument();
+    });
   });
 });

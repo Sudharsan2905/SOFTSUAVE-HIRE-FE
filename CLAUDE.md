@@ -41,3 +41,16 @@ Pushes to `main` auto-deploy via SSH (`.github/workflows/deploy.yml`: pull, `npm
 - Tests use Vitest + Testing Library in jsdom (`globals: true`). Shared setup, mocks and render helpers are in `src/test/` (`setup.ts`, `mocks.ts`, `utils.tsx`). Check there before writing new mocks.
 - Icons come from the factory in `src/assets/icons/index.tsx`.
 - Adding a page: create the folder under `src/features/<feature>/pages/`, add a lazy import and route in `App.tsx`, add `ROUTES` and sidebar entries if needed, and use the existing `usePagination` + `useDebounce` list pattern.
+
+## Mandatory rule: no emojis, use icons
+
+**Never use emojis or emoji-like symbols (e.g. 🔔 ⚠ ✓ ✕ ✦ ⏱️ ☰ ⏸ 📡) anywhere in this project.** This applies to everything a person can see or read: JSX text, toasts, labels, placeholders, buttons, empty states, PDFs, emails, API/error messages, test names and seed data. Use an icon instead:
+
+- Take it from `src/assets/icons/index.tsx` (`<IconBell size={20} />`). If the icon you need is missing, add it there with the existing `icon()` factory (24x24 viewBox, stroke `currentColor`) instead of pasting a glyph or an image.
+- Toasts: pass the component, e.g. `toast("...", { icon: <IconClock size={20} /> })`.
+- `@react-pdf/renderer` cannot render the icon factory, so draw the shape with its `Svg`/`Path`/`Polyline` primitives.
+- Size and align the icon in CSS (`display: flex`, `align-items: center`); do not rely on `font-size`.
+- Plain typographic characters (`·`, `—`, `…`, `•`) are fine. Do not use arrows (`→`, `←`) or check/cross glyphs (`✓`, `✗`) as UI icons; use `IconChevronLeft`, `IconArrowRight`, `IconCheck`, `IconClose`.
+
+Before finishing any task that touches UI text, run
+`grep -rnP '[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}\x{2B50}\x{FE0F}\x{2705}\x{23E9}-\x{23FA}]' src` and confirm it prints nothing.

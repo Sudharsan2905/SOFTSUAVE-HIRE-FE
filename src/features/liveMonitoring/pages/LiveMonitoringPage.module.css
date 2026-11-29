@@ -2,7 +2,9 @@
   display: flex;
   height: 100%;
   min-height: 0;
-  overflow: hidden;
+  /* `clip` rather than `hidden`: it does not make this a scroll container, so the stream panel
+     can stick to the viewport while the page scrolls through a long candidate list. */
+  overflow: clip;
 }
 
 /* ── Left list panel ── */
@@ -56,7 +58,41 @@
   gap: 12px;
 }
 
+/* Rows far off-screen skip layout/paint, so 1000s of candidates stay fast without paging. */
+.sessionRow {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 92px;
+}
+
+.detailsBtn {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  background: var(--bg-surface, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: var(--radius-lg, 12px);
+  color: var(--text-secondary, #475569);
+  cursor: pointer;
+}
+
+.detailsBtn:hover:not(:disabled) {
+  border-color: var(--brand-orange, #f4511e);
+  color: var(--brand-orange, #f4511e);
+}
+
+.detailsBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .sessionCard {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -71,7 +107,6 @@
     border-color 0.15s,
     box-shadow 0.15s,
     transform 0.15s;
-  width: 100%;
 }
 
 .sessionCard:hover {
@@ -164,6 +199,9 @@
 }
 
 .malBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--color-warning, #f59e0b);
   font-weight: 600;
 }
@@ -189,6 +227,13 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
+  /* Stay one screen tall and pinned under the header, however long the candidate list grows.
+     Without this the panel stretched to the height of the list. */
+  align-self: flex-start;
+  position: sticky;
+  top: var(--header-height, 64px);
+  height: calc(100vh - var(--header-height, 64px));
+  height: calc(100dvh - var(--header-height, 64px));
 }
 
 /* Backdrop is invisible on desktop (panel is inline); becomes a dimmer on tablet/mobile */

@@ -7,6 +7,8 @@
 export {
   UserRole,
   SubmissionStatus,
+  AccessRequestStatus,
+  AccessGateStatus,
   MalpracticeType,
   QuestionType,
   Complexity,

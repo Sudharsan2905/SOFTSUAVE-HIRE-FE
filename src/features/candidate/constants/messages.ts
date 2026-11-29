@@ -25,3 +25,17 @@ export const CANDIDATE_WARNINGS = {
     `Warning ${count}/${max}: Further violations will disqualify you.`,
   TIME_REMAINING: (minutes: number) => `${minutes} minute${minutes === 1 ? "" : "s"} remaining.`,
 } as const;
+
+export const ACCESS_REQUEST_COPY = {
+  PENDING:
+    "You have already taken other assessments, so an administrator must approve this one. We have sent your request and will let you in as soon as it is approved. You can keep this page open.",
+  DECLINED: "Your request was not approved. You can ask again after the waiting period.",
+  EXPIRED: "Your request expired without a decision. You can send a new request.",
+  COOLDOWN_WAIT: "You can send a new request at",
+  REQUEST_AGAIN: "Request again",
+  REQUESTED_ON: "Requested",
+  EXPIRES_ON: "Request expires",
+} as const;
+
+/** How often the waiting screen checks for the administrator's decision. */
+export const ACCESS_REQUEST_POLL_MS = 30_000;

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { AccessRequestsPanel } from "@/features/accessRequests/components/AccessRequestsPanel";
 import { useParams, useNavigate } from "react-router-dom";
+import { useAppSelector } from "@/store/hooks";
 import { Header } from "@/components/layout/Header";
 import { Spinner } from "@/components/ui/Spinner";
 import { StatusBadge } from "@/components/ui/Badge";
@@ -34,6 +36,8 @@ interface CandidateDetail {
 
 interface SubmissionHistory {
   id: string;
+  assessment_id?: string;
+  workspace_id?: string;
   assessment_name?: string;
   status: string;
   percentage?: number;
@@ -44,6 +48,7 @@ interface SubmissionHistory {
 export default function CandidateProfilePage() {
   const { candidateId } = useParams<{ candidateId: string }>();
   const navigate = useNavigate();
+  const activeWorkspace = useAppSelector((s) => s.workspace.activeWorkspace);
 
   const [candidate, setCandidate] = useState<CandidateDetail | null>(null);
   const [submissions, setSubmissions] = useState<SubmissionHistory[]>([]);
@@ -98,10 +103,7 @@ export default function CandidateProfilePage() {
 
   return (
     <div>
-      <Header
-        title="Candidate Profile"
-        subtitle="Profile information and assessment history"
-      />
+      <Header title="Candidate Profile" subtitle="Profile information and assessment history" />
 
       <button
         onClick={() => navigate(ROUTES.ADMIN.CANDIDATES)}
@@ -205,13 +207,20 @@ export default function CandidateProfilePage() {
                 </span>
               )}
             </div>
-            <p
-              style={{ fontSize: 12, color: "var(--text-tertiary)", marginTop: 8 }}
-            >
+            <p style={{ fontSize: 12, color: "var(--text-tertiary)", marginTop: 8 }}>
               Member since {formatDateTime(candidate.created_at)}
             </p>
           </div>
         </div>
+
+        {/* Pending requests from this candidate in the active workspace (hidden when none) */}
+        {activeWorkspace && (
+          <AccessRequestsPanel
+            workspaceId={activeWorkspace.id}
+            candidateId={candidateId}
+            hideWhenEmpty
+          />
+        )}
 
         {/* Assessment history */}
         <div
@@ -254,7 +263,7 @@ export default function CandidateProfilePage() {
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
                 <tr style={{ background: "var(--bg-muted)" }}>
-                  {["Assessment", "Status", "Score", "Started", "Completed"].map((h) => (
+                  {["Assessment", "Status", "Score", "Started", "Completed", ""].map((h) => (
                     <th
                       key={h}
                       style={{
@@ -272,28 +281,88 @@ export default function CandidateProfilePage() {
                 </tr>
               </thead>
               <tbody>
-                {submissions.map((s) => (
-                  <tr
-                    key={s.id}
-                    style={{ borderBottom: "1px solid var(--border-default)" }}
-                  >
-                    <td style={{ padding: "12px 16px", fontSize: 13, fontWeight: 500, color: "var(--text-primary)" }}>
-                      {s.assessment_name ?? "—"}
-                    </td>
-                    <td style={{ padding: "12px 16px" }}>
-                      <StatusBadge status={s.status} />
-                    </td>
-                    <td style={{ padding: "12px 16px", fontSize: 13, color: "var(--text-secondary)" }}>
-                      {s.percentage !== null && s.percentage !== undefined ? `${s.percentage}%` : "—"}
-                    </td>
-                    <td style={{ padding: "12px 16px", fontSize: 13, color: "var(--text-secondary)" }}>
-                      {s.started_at ? formatDateTime(s.started_at) : "—"}
-                    </td>
-                    <td style={{ padding: "12px 16px", fontSize: 13, color: "var(--text-secondary)" }}>
-                      {s.completed_at ? formatDateTime(s.completed_at) : "—"}
-                    </td>
-                  </tr>
-                ))}
+                {submissions.map((s) => {
+                  const detailsPath =
+                    s.workspace_id && s.assessment_id && candidateId
+                      ? ROUTES.ADMIN.candidateDetail(s.workspace_id, s.assessment_id, candidateId)
+                      : null;
+                  return (
+                    <tr
+                      key={s.id}
+                      onClick={detailsPath ? () => navigate(detailsPath) : undefined}
+                      style={{
+                        borderBottom: "1px solid var(--border-default)",
+                        cursor: detailsPath ? "pointer" : "default",
+                      }}
+                    >
+                      <td
+                        style={{
+                          padding: "12px 16px",
+                          fontSize: 13,
+                          fontWeight: 500,
+                          color: "var(--text-primary)",
+                        }}
+                      >
+                        {s.assessment_name ?? "—"}
+                      </td>
+                      <td style={{ padding: "12px 16px" }}>
+                        <StatusBadge status={s.status} />
+                      </td>
+                      <td
+                        style={{
+                          padding: "12px 16px",
+                          fontSize: 13,
+                          color: "var(--text-secondary)",
+                        }}
+                      >
+                        {s.percentage !== null && s.percentage !== undefined
+                          ? `${s.percentage}%`
+                          : "—"}
+                      </td>
+                      <td
+                        style={{
+                          padding: "12px 16px",
+                          fontSize: 13,
+                          color: "var(--text-secondary)",
+                        }}
+                      >
+                        {s.started_at ? formatDateTime(s.started_at) : "—"}
+                      </td>
+                      <td
+                        style={{
+                          padding: "12px 16px",
+                          fontSize: 13,
+                          color: "var(--text-secondary)",
+                        }}
+                      >
+                        {s.completed_at ? formatDateTime(s.completed_at) : "—"}
+                      </td>
+                      <td style={{ padding: "12px 16px", textAlign: "right" }}>
+                        <button
+                          type="button"
+                          disabled={!detailsPath}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (detailsPath) navigate(detailsPath);
+                          }}
+                          aria-label={`View assessment details for ${s.assessment_name ?? "assessment"}`}
+                          style={{
+                            background: "none",
+                            border: "1px solid var(--border-default)",
+                            borderRadius: 6,
+                            padding: "4px 10px",
+                            fontSize: 12,
+                            color: "var(--text-secondary)",
+                            cursor: detailsPath ? "pointer" : "not-allowed",
+                            opacity: detailsPath ? 1 : 0.4,
+                          }}
+                        >
+                          View details
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}

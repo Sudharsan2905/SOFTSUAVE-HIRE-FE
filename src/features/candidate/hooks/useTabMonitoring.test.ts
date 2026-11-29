@@ -14,7 +14,13 @@ function setup(enabled = true, examActive = true, permissionFlowActive = false) 
   const { result, unmount } = renderHook(() => {
     const examActiveRef = useRef(examActive);
     const isPermissionFlowActiveRef = useRef(permissionFlowActive);
-    useTabMonitoring({ enabled, examActiveRef, isPermissionFlowActiveRef, onTabSwitch, onFocusViolation });
+    useTabMonitoring({
+      enabled,
+      examActiveRef,
+      isPermissionFlowActiveRef,
+      onTabSwitch,
+      onFocusViolation,
+    });
     return { examActiveRef, isPermissionFlowActiveRef };
   });
 

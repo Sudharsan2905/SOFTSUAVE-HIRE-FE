@@ -8,8 +8,8 @@
 }
 
 .label {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--field-label-size, 13px);
+  font-weight: var(--field-label-weight, 500);
   color: var(--text-secondary);
 }
 
@@ -18,15 +18,15 @@
   display: flex;
   align-items: center;
   border: 1.5px solid var(--border-default);
-  border-radius: var(--radius-md);
+  border-radius: var(--field-radius, var(--radius-md));
   background: var(--bg-surface);
   transition:
     border-color var(--transition-fast),
     box-shadow var(--transition-fast);
 }
 .inputWrapper:focus-within {
-  border-color: #fb4d3d;
-  box-shadow: 0 0 0 2px rgba(251, 77, 61, 0.45);
+  border-color: var(--field-focus, #fb4d3d);
+  box-shadow: var(--field-focus-ring, 0 0 0 2px rgba(251, 77, 61, 0.45));
 }
 .hasError {
   border-color: var(--error-500);
@@ -37,8 +37,8 @@
 
 .input {
   width: 100%;
-  height: 38px;
-  padding: 0 12px;
+  height: var(--field-height, 38px);
+  padding: 0 var(--field-pad-x, 12px);
   background: transparent;
   border: none;
   outline: none;

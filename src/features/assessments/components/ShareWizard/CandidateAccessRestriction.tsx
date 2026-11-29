@@ -88,7 +88,9 @@ export function CandidateAccessRestriction({
             />
           </button>
 
-          <div className={`${styles.accordionBody} ${accordionOpen ? styles.accordionBodyOpen : ""}`}>
+          <div
+            className={`${styles.accordionBody} ${accordionOpen ? styles.accordionBodyOpen : ""}`}
+          >
             <div className={styles.restrictionBody}>
               {/* Include / Exclude segmented control */}
               <div className={styles.modeSwitch}>

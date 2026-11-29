@@ -33,6 +33,12 @@ vi.mock("@/utils/api", () => ({
   },
 }));
 
+// the WebGL scenes cannot run in jsdom
+vi.mock("@/features/candidate/components/AIExperience", () => ({
+  default: () => <div data-testid="ai-peek" />,
+}));
+vi.mock("../components/OrgExperience", () => ({ default: () => <div data-testid="org-scene" /> }));
+
 vi.mock("react-hot-toast", () => ({
   default: { error: vi.fn(), success: vi.fn() },
 }));
@@ -69,25 +75,25 @@ describe("AdminLoginPage", () => {
   // ── Rendering ─────────────────────────────────────────────────────────────
 
   describe("Rendering", () => {
-    it("renders the Talentia logo", () => {
+    it("renders the SoftSuave logo", () => {
       setup();
-      expect(screen.getByAltText("Talentia")).toBeInTheDocument();
+      expect(screen.getByAltText("SoftSuave")).toBeInTheDocument();
     });
 
     it("renders the application name and portal label", () => {
       setup();
-      expect(screen.getByText("Talentia")).toBeInTheDocument();
-      expect(screen.getByText("Interview Platform (Internal)")).toBeInTheDocument();
+      expect(screen.getByText("SoftSuave")).toBeInTheDocument();
+      expect(screen.getByText("Organization Login Portal")).toBeInTheDocument();
     });
 
     it("renders the email input field", () => {
       setup();
-      expect(screen.getByPlaceholderText("Enter email")).toBeInTheDocument();
+      expect(screen.getByPlaceholderText("Enter your organization email")).toBeInTheDocument();
     });
 
     it("renders the password input field", () => {
       setup();
-      expect(screen.getByPlaceholderText("Enter password")).toBeInTheDocument();
+      expect(screen.getByPlaceholderText("Enter your password")).toBeInTheDocument();
     });
 
     it("renders the Sign In submit button", () => {
@@ -102,7 +108,9 @@ describe("AdminLoginPage", () => {
 
     it("renders the welcome hero section", () => {
       setup();
-      expect(screen.getByText("Interview Management for Hiring Teams")).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Interview Management for Hiring Teams" })
+      ).toBeInTheDocument();
       expect(screen.getByRole("heading", { name: "Sign In" })).toBeInTheDocument();
     });
 
@@ -118,13 +126,16 @@ describe("AdminLoginPage", () => {
   describe("Password visibility toggle", () => {
     it("password field starts as type='password'", () => {
       setup();
-      expect(screen.getByPlaceholderText("Enter password")).toHaveAttribute("type", "password");
+      expect(screen.getByPlaceholderText("Enter your password")).toHaveAttribute(
+        "type",
+        "password"
+      );
     });
 
     it("changes field type to 'text' when the toggle is clicked", async () => {
       const { user } = setup();
       await user.click(screen.getByRole("button", { name: /show password/i }));
-      expect(screen.getByPlaceholderText("Enter password")).toHaveAttribute("type", "text");
+      expect(screen.getByPlaceholderText("Enter your password")).toHaveAttribute("type", "text");
     });
 
     it("updates toggle aria-label to 'Hide password' after first click", async () => {
@@ -137,7 +148,10 @@ describe("AdminLoginPage", () => {
       const { user } = setup();
       await user.click(screen.getByRole("button", { name: /show password/i }));
       await user.click(screen.getByRole("button", { name: /hide password/i }));
-      expect(screen.getByPlaceholderText("Enter password")).toHaveAttribute("type", "password");
+      expect(screen.getByPlaceholderText("Enter your password")).toHaveAttribute(
+        "type",
+        "password"
+      );
     });
 
     it("toggle button has type='button' so it never submits the form", () => {
@@ -154,7 +168,7 @@ describe("AdminLoginPage", () => {
   describe("Form validation", () => {
     it("shows 'Enter a valid email' when a non-email value is submitted", async () => {
       const { user } = setup();
-      const emailInput = screen.getByPlaceholderText("Enter email");
+      const emailInput = screen.getByPlaceholderText("Enter your organization email");
       await user.type(emailInput, "not-an-email");
 
       // jsdom's native HTML5 constraint validation intercepts click-based submission
@@ -170,8 +184,11 @@ describe("AdminLoginPage", () => {
 
     it("shows password length error when password is fewer than 6 characters", async () => {
       const { user } = setup();
-      await user.type(screen.getByPlaceholderText("Enter email"), "valid@example.com");
-      await user.type(screen.getByPlaceholderText("Enter password"), "abc");
+      await user.type(
+        screen.getByPlaceholderText("Enter your organization email"),
+        "valid@example.com"
+      );
+      await user.type(screen.getByPlaceholderText("Enter your password"), "abc");
       await user.click(screen.getByRole("button", { name: /sign in/i }));
 
       await waitFor(() => {
@@ -209,8 +226,11 @@ describe("AdminLoginPage", () => {
       mockPost.mockResolvedValueOnce({ data: { data: makeAuthPayload(admin) } });
 
       const { user, store } = setup();
-      await user.type(screen.getByPlaceholderText("Enter email"), "admin@example.com");
-      await user.type(screen.getByPlaceholderText("Enter password"), "secret123");
+      await user.type(
+        screen.getByPlaceholderText("Enter your organization email"),
+        "admin@example.com"
+      );
+      await user.type(screen.getByPlaceholderText("Enter your password"), "secret123");
       await user.click(screen.getByRole("button", { name: /sign in/i }));
 
       await waitFor(() => {
@@ -224,8 +244,11 @@ describe("AdminLoginPage", () => {
       mockPost.mockResolvedValueOnce({ data: { data: makeAuthPayload(admin) } });
 
       const { user } = setup();
-      await user.type(screen.getByPlaceholderText("Enter email"), "admin@example.com");
-      await user.type(screen.getByPlaceholderText("Enter password"), "secret123");
+      await user.type(
+        screen.getByPlaceholderText("Enter your organization email"),
+        "admin@example.com"
+      );
+      await user.type(screen.getByPlaceholderText("Enter your password"), "secret123");
       await user.click(screen.getByRole("button", { name: /sign in/i }));
 
       await waitFor(() => {
@@ -253,7 +276,7 @@ describe("AdminLoginPage", () => {
 
     it("stays on the login page when not authenticated", () => {
       setup({ auth: makeAuthState({ isAuthenticated: false }) });
-      expect(screen.getByPlaceholderText("Enter email")).toBeInTheDocument();
+      expect(screen.getByPlaceholderText("Enter your organization email")).toBeInTheDocument();
     });
   });
 
@@ -262,14 +285,14 @@ describe("AdminLoginPage", () => {
   describe("Accessibility", () => {
     it("email input has type='email' and autocomplete='email'", () => {
       setup();
-      const emailInput = screen.getByPlaceholderText("Enter email");
+      const emailInput = screen.getByPlaceholderText("Enter your organization email");
       expect(emailInput).toHaveAttribute("type", "email");
       expect(emailInput).toHaveAttribute("autocomplete", "email");
     });
 
     it("password input has autocomplete='current-password'", () => {
       setup();
-      expect(screen.getByPlaceholderText("Enter password")).toHaveAttribute(
+      expect(screen.getByPlaceholderText("Enter your password")).toHaveAttribute(
         "autocomplete",
         "current-password"
       );

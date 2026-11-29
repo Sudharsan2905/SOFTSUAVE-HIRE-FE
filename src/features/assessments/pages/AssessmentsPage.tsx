@@ -21,6 +21,7 @@ import {
   IconListCheck,
   IconCircleCheck,
   IconAlertTriangle,
+  IconChevronLeft,
 } from "@/assets/icons";
 import { api } from "@/utils/api";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -222,6 +223,11 @@ export default function AssessmentsPage() {
 
   // ── Stats + filter tab ──────────────────────────────────────────────────────
   const [stats, setStats] = useState<AssessmentStats>(STATS_DEFAULT);
+  // Dashboard counts are a background request: they never delay the assessment list, and
+  // show a placeholder until they arrive.
+  const [statsLoaded, setStatsLoaded] = useState(false);
+  // Workspace whose list has finished its first load — the trigger for the background counts.
+  const [listLoadedFor, setListLoadedFor] = useState<string | null>(null);
   const [accessibilityFilter, setAccessibilityFilter] = useState<"" | "monitoring" | "normal">("");
 
   // ── Wizard / modals ─────────────────────────────────────────────────────────
@@ -255,6 +261,7 @@ export default function AssessmentsPage() {
     try {
       const { data } = await api.get(API_ENDPOINTS.ASSESSMENTS.STATS(workspaceId));
       setStats({ ...STATS_DEFAULT, ...data.data });
+      setStatsLoaded(true);
     } catch {
       // stats are decorative — fail silently
     }
@@ -279,6 +286,7 @@ export default function AssessmentsPage() {
       toast.error(ASSESSMENT_ERRORS.LOAD_FAILED);
     } finally {
       setIsLoading(false);
+      setListLoadedFor(workspaceId);
     }
   }, [workspaceId, page, pageSize, sortBy, sortOrder, debouncedSearch, accessibilityFilter]);
 
@@ -300,17 +308,23 @@ export default function AssessmentsPage() {
 
   // ── Effects ──────────────────────────────────────────────────────────────────
 
+  // Counts load in the background, only after the main assessments request has completed.
+  const listReady = listLoadedFor !== null && listLoadedFor === workspaceId;
   useEffect(() => {
-    fetchStats();
-  }, [fetchStats]);
+    setStatsLoaded(false);
+  }, [workspaceId]);
+  useEffect(() => {
+    if (listReady) fetchStats();
+  }, [fetchStats, listReady]);
 
   // Keep the "Active Right Now" count fresh while the tab is visible.
   useEffect(() => {
+    if (!listReady) return;
     const id = window.setInterval(() => {
       if (document.visibilityState === "visible") fetchStats();
     }, STATS_REFRESH_MS);
     return () => window.clearInterval(id);
-  }, [fetchStats]);
+  }, [fetchStats, listReady]);
 
   useEffect(() => {
     fetchAssessments();
@@ -438,7 +452,7 @@ export default function AssessmentsPage() {
                 >
                   <IconListCheck size={30} />
                 </div>
-                <span className={styles.statCardValue}>{animTotal}</span>
+                <span className={styles.statCardValue}>{statsLoaded ? animTotal : "—"}</span>
               </div>
               <div className={styles.statCardBottom}>
                 <span className={styles.statCardLabel}>Total Assessments</span>
@@ -454,7 +468,7 @@ export default function AssessmentsPage() {
                 >
                   <IconCircleCheck size={30} />
                 </div>
-                <span className={styles.statCardValue}>{animActiveNow}</span>
+                <span className={styles.statCardValue}>{statsLoaded ? animActiveNow : "—"}</span>
               </div>
               <div className={styles.statCardBottom}>
                 <span className={styles.statCardLabel}>Active Right Now</span>
@@ -471,7 +485,7 @@ export default function AssessmentsPage() {
                 >
                   <IconUsersGroup size={30} />
                 </div>
-                <span className={styles.statCardValue}>{animSubmissions}</span>
+                <span className={styles.statCardValue}>{statsLoaded ? animSubmissions : "—"}</span>
               </div>
               <div className={styles.statCardBottom}>
                 <span className={styles.statCardLabel}>Submissions (30d)</span>
@@ -508,7 +522,9 @@ export default function AssessmentsPage() {
                     style={{ transition: "stroke-dasharray 0.4s ease" }}
                   />
                 </svg>
-                <span className={styles.statCardValue}>{animCompletion}%</span>
+                <span className={styles.statCardValue}>
+                  {statsLoaded ? `${animCompletion}%` : "—"}
+                </span>
               </div>
               <div className={styles.statCardBottom}>
                 <span className={styles.statCardLabel}>Avg. Completion</span>
@@ -527,19 +543,19 @@ export default function AssessmentsPage() {
                     {
                       value: "",
                       label: "All",
-                      count: stats.total,
+                      count: statsLoaded ? stats.total : undefined,
                       icon: <IconRectangleList size={14} />,
                     },
                     {
                       value: "monitoring",
                       label: "Monitoring",
-                      count: stats.monitoring,
+                      count: statsLoaded ? stats.monitoring : undefined,
                       icon: <IconShield size={14} />,
                     },
                     {
                       value: "normal",
                       label: "Standard",
-                      count: stats.standard,
+                      count: statsLoaded ? stats.standard : undefined,
                       icon: <IconMonitor size={14} />,
                     },
                   ] satisfies TabOption[]
@@ -666,7 +682,7 @@ export default function AssessmentsPage() {
         {shareStep === "expirable" && (
           <div className={styles.shareExpireForm}>
             <button className={styles.shareBackLink} onClick={() => setShareStep("question")}>
-              ← Back
+              <IconChevronLeft size={14} /> Back
             </button>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <label
@@ -787,7 +803,7 @@ export default function AssessmentsPage() {
                 setShareUrl("");
               }}
             >
-              ← Generate Different Link
+              <IconChevronLeft size={14} /> Generate Different Link
             </button>
           </>
         )}

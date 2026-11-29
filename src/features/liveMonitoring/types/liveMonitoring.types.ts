@@ -3,6 +3,8 @@ export interface LiveSession {
   candidate_name: string;
   assessment_name: string;
   workspace_id: string;
+  assessment_id?: string;
+  candidate_id?: string;
   status: string;
   current_round: number;
   started_at: string;

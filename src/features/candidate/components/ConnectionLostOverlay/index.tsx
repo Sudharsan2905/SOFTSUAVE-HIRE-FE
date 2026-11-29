@@ -1,6 +1,7 @@
 import React from "react";
 import styles from "./ConnectionLostOverlay.module.css";
 import type { NetworkStatus } from "@/features/candidate/hooks/useNetworkMonitoring";
+import { IconPause, IconWifiOff } from "@/assets/icons";
 
 interface Props {
   status: NetworkStatus;
@@ -37,7 +38,9 @@ export function ConnectionLostOverlay({ status }: Readonly<Props>) {
   return (
     <div className={styles.overlay} role="alert" aria-live="assertive">
       <div className={styles.card}>
-        <div className={styles.icon}>{isOnHold ? "⏸" : "📡"}</div>
+        <div className={styles.icon}>
+          {isOnHold ? <IconPause size={36} /> : <IconWifiOff size={36} />}
+        </div>
 
         <p className={styles.title}>{titleText}</p>
 

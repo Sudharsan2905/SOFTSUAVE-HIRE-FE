@@ -67,7 +67,7 @@ const {
     emit(event: string, ...args: unknown[]) {
       for (const cb of this._handlers[event] ?? []) cb(...args);
     }
-    constructor() {
+    constructor(public options?: Record<string, unknown>) {
       instances.push(this as unknown as MockRoomType);
     }
   }
@@ -146,6 +146,7 @@ function makeMockTrackBase() {
     stop: vi.fn(),
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
+    applyConstraints: vi.fn().mockResolvedValue(undefined),
   };
 }
 
@@ -215,32 +216,48 @@ describe("useLiveKitPublisher", () => {
     expect(result.current.isPublishing).toBe(true);
   });
 
-  it("publishes screen, camera, and audio tracks from the provided refs", async () => {
+  it("publishes ONLY a capped screen track (no camera or mic) with dynacast on", async () => {
     const screenStreamRef = makeStreamRef({ video: true });
-    const cameraStreamRef = makeStreamRef({ video: true });
-    const audioStreamRef = makeStreamRef({ audio: true });
 
-    const { result } = renderHook(() =>
-      useLiveKitPublisher({
-        ...baseOpts,
-        screenStreamRef,
-        cameraStreamRef,
-        audioStreamRef,
-      })
-    );
+    const { result } = renderHook(() => useLiveKitPublisher({ ...baseOpts, screenStreamRef }));
 
     await act(async () => {
       await result.current.startPublishing();
     });
 
-    const publishTrack = roomInstances[0].localParticipant.publishTrack;
-    expect(publishTrack).toHaveBeenCalledTimes(3);
+    expect(roomInstances[0].options).toMatchObject({ dynacast: true });
 
-    const sources = publishTrack.mock.calls.map((c) => (c[1] as { source: string }).source);
-    expect(sources).toContain(Track.Source.ScreenShare);
-    expect(sources).toContain(Track.Source.Camera);
-    expect(sources).toContain(Track.Source.Microphone);
+    const publishTrack = roomInstances[0].localParticipant.publishTrack;
+    expect(publishTrack).toHaveBeenCalledTimes(1);
+    const opts = publishTrack.mock.calls[0][1] as {
+      source: string;
+      simulcast: boolean;
+      videoEncoding: { maxBitrate: number; maxFramerate: number };
+    };
+    expect(opts.source).toBe(Track.Source.ScreenShare);
+    expect(opts.simulcast).toBe(false);
+    expect(opts.videoEncoding.maxFramerate).toBe(5);
+    expect(opts.videoEncoding.maxBitrate).toBeLessThanOrEqual(1_000_000);
     expect(result.current.isPublishing).toBe(true);
+  });
+
+  it("constrains the cloned screen track to 720p at 5 fps", async () => {
+    const screenStreamRef = makeStreamRef({ video: true });
+    const raw = screenStreamRef.current!.getVideoTracks()[0] as unknown as {
+      clone: ReturnType<typeof vi.fn>;
+    };
+    const { result } = renderHook(() => useLiveKitPublisher({ ...baseOpts, screenStreamRef }));
+    await act(async () => {
+      await result.current.startPublishing();
+    });
+    const clone = raw.clone.mock.results[0].value as {
+      applyConstraints: ReturnType<typeof vi.fn>;
+    };
+    expect(clone.applyConstraints).toHaveBeenCalledWith({
+      width: { max: 1280 },
+      height: { max: 720 },
+      frameRate: { max: 5 },
+    });
   });
 
   it("registers an 'ended' listener on the raw screen track that stops publishing", async () => {
@@ -292,8 +309,8 @@ describe("useLiveKitPublisher", () => {
   });
 
   it("stopPublishing stops published tracks, disconnects the room, and clears state", async () => {
-    const cameraStreamRef = makeStreamRef({ video: true });
-    const { result } = renderHook(() => useLiveKitPublisher({ ...baseOpts, cameraStreamRef }));
+    const screenStreamRef = makeStreamRef({ video: true });
+    const { result } = renderHook(() => useLiveKitPublisher({ ...baseOpts, screenStreamRef }));
 
     await act(async () => {
       await result.current.startPublishing();
@@ -348,12 +365,12 @@ describe("useLiveKitPublisher resilience", () => {
   const baseOpts = { submissionId: "sub-1", enabled: true };
 
   it("publishes CLONES and never stops the shared raw tracks", async () => {
-    const cameraStreamRef = makeStreamRef({ video: true });
-    const raw = cameraStreamRef.current!.getVideoTracks()[0] as unknown as {
+    const screenStreamRef = makeStreamRef({ video: true });
+    const raw = screenStreamRef.current!.getVideoTracks()[0] as unknown as {
       stop: ReturnType<typeof vi.fn>;
       clone: ReturnType<typeof vi.fn>;
     };
-    const { result } = renderHook(() => useLiveKitPublisher({ ...baseOpts, cameraStreamRef }));
+    const { result } = renderHook(() => useLiveKitPublisher({ ...baseOpts, screenStreamRef }));
     await act(async () => {
       await result.current.startPublishing();
     });
@@ -447,19 +464,17 @@ describe("useLiveKitViewer", () => {
     return { identity, trackPublications: map };
   }
 
-  it("returns default state and does nothing when workspaceId is null", () => {
-    const { result } = renderHook(() =>
-      useLiveKitViewer({ workspaceId: null, targetSubmissionId: null })
-    );
+  it("returns default state and does nothing when no candidate is selected", () => {
+    const { result } = renderHook(() => useLiveKitViewer({ targetSubmissionId: null }));
     expect(result.current.screenTrack).toBeNull();
     expect(result.current.isConnected).toBe(false);
     expect(result.current.connectionError).toBeNull();
     expect(roomInstances).toHaveLength(0);
   });
 
-  it("fetches admin token and connects with autoSubscribe false", async () => {
+  it("fetches a per-candidate admin token and connects with autoSubscribe false", async () => {
     mockPost.mockResolvedValue({ data: { data: { token: "admin-tok" } } });
-    renderHook(() => useLiveKitViewer({ workspaceId: "ws-1", targetSubmissionId: null }));
+    renderHook(() => useLiveKitViewer({ targetSubmissionId: "cand-1" }));
 
     await act(async () => {
       await Promise.resolve();
@@ -467,24 +482,29 @@ describe("useLiveKitViewer", () => {
     });
 
     expect(mockPost).toHaveBeenCalledWith("/live-interviews/livekit-token", {
-      workspace_id: "ws-1",
+      submission_id: "cand-1",
     });
     expect(roomInstances).toHaveLength(1);
+    expect(roomInstances[0].options).toMatchObject({ adaptiveStream: true, dynacast: true });
     expect(roomInstances[0].connect).toHaveBeenCalledWith(expect.any(String), "admin-tok", {
       autoSubscribe: false,
     });
   });
 
-  it("sets isConnected and syncs subscriptions on the Connected event", async () => {
+  it("sets isConnected and subscribes to the screen share on the Connected event", async () => {
     mockPost.mockResolvedValue({ data: { data: { token: "admin-tok" } } });
     const targetPub = makePublication({ source: Track.Source.ScreenShare });
 
-    const { result } = renderHook(() =>
-      useLiveKitViewer({ workspaceId: "ws-1", targetSubmissionId: "cand-1" })
-    );
+    const { result } = renderHook(() => useLiveKitViewer({ targetSubmissionId: "cand-1" }));
 
     const created = roomInstances[roomInstances.length - 1];
-    created.remoteParticipants.set("p1", makeParticipant("candidate-cand-1", [targetPub]));
+    created.remoteParticipants.set(
+      "p1",
+      makeParticipant("candidate-cand-1", [
+        targetPub,
+        makePublication({ source: Track.Source.Camera }),
+      ])
+    );
 
     await act(async () => {
       created.emit(RoomEvent.Connected);
@@ -496,7 +516,7 @@ describe("useLiveKitViewer", () => {
 
   it("subscribes to target candidate's screen share on TrackPublished", async () => {
     mockPost.mockResolvedValue({ data: { data: { token: "admin-tok" } } });
-    renderHook(() => useLiveKitViewer({ workspaceId: "ws-1", targetSubmissionId: "cand-9" }));
+    renderHook(() => useLiveKitViewer({ targetSubmissionId: "cand-9" }));
     const room = roomInstances[roomInstances.length - 1];
     const pub = makePublication({ source: Track.Source.ScreenShare });
 
@@ -507,14 +527,14 @@ describe("useLiveKitViewer", () => {
     expect(pub.setSubscribed).toHaveBeenCalledWith(true);
   });
 
-  it("ignores TrackPublished from non-target participants", async () => {
+  it("ignores TrackPublished for non-screen sources (camera/mic)", async () => {
     mockPost.mockResolvedValue({ data: { data: { token: "admin-tok" } } });
-    renderHook(() => useLiveKitViewer({ workspaceId: "ws-1", targetSubmissionId: "cand-9" }));
+    renderHook(() => useLiveKitViewer({ targetSubmissionId: "cand-9" }));
     const room = roomInstances[roomInstances.length - 1];
-    const pub = makePublication({ source: Track.Source.ScreenShare });
+    const pub = makePublication({ source: Track.Source.Camera });
 
     await act(async () => {
-      room.emit(RoomEvent.TrackPublished, pub, { identity: "candidate-other" });
+      room.emit(RoomEvent.TrackPublished, pub, { identity: "candidate-cand-9" });
     });
 
     expect(pub.setSubscribed).not.toHaveBeenCalled();
@@ -522,9 +542,7 @@ describe("useLiveKitViewer", () => {
 
   it("sets screenTrack on TrackSubscribed for target's screen share, clears it on TrackUnsubscribed", async () => {
     mockPost.mockResolvedValue({ data: { data: { token: "admin-tok" } } });
-    const { result } = renderHook(() =>
-      useLiveKitViewer({ workspaceId: "ws-1", targetSubmissionId: "cand-3" })
-    );
+    const { result } = renderHook(() => useLiveKitViewer({ targetSubmissionId: "cand-3" }));
     const room = roomInstances[roomInstances.length - 1];
     const track = { source: Track.Source.ScreenShare } as unknown;
 
@@ -541,9 +559,7 @@ describe("useLiveKitViewer", () => {
 
   it("clears screenTrack and isConnected on the Disconnected event", async () => {
     mockPost.mockResolvedValue({ data: { data: { token: "admin-tok" } } });
-    const { result } = renderHook(() =>
-      useLiveKitViewer({ workspaceId: "ws-1", targetSubmissionId: "cand-3" })
-    );
+    const { result } = renderHook(() => useLiveKitViewer({ targetSubmissionId: "cand-3" }));
     const room = roomInstances[roomInstances.length - 1];
     const track = { source: Track.Source.ScreenShare } as unknown;
 
@@ -561,9 +577,7 @@ describe("useLiveKitViewer", () => {
 
   it("sets connectionError when the token request fails", async () => {
     mockPost.mockRejectedValueOnce(new Error("boom"));
-    const { result } = renderHook(() =>
-      useLiveKitViewer({ workspaceId: "ws-err", targetSubmissionId: null })
-    );
+    const { result } = renderHook(() => useLiveKitViewer({ targetSubmissionId: "cand-1" }));
 
     await act(async () => {
       await Promise.resolve();
@@ -575,49 +589,36 @@ describe("useLiveKitViewer", () => {
 
   it("disconnects the room and removes listeners on unmount", async () => {
     mockPost.mockResolvedValue({ data: { data: { token: "admin-tok" } } });
-    const { unmount } = renderHook(() =>
-      useLiveKitViewer({ workspaceId: "ws-1", targetSubmissionId: null })
-    );
+    const { unmount } = renderHook(() => useLiveKitViewer({ targetSubmissionId: "cand-1" }));
     const room = roomInstances[roomInstances.length - 1];
     unmount();
     expect(room.removeAllListeners).toHaveBeenCalled();
     expect(room.disconnect).toHaveBeenCalled();
   });
 
-  it("resyncs subscriptions when targetSubmissionId changes after connection", async () => {
+  it("joins a new room (and drops the old one) when the selected candidate changes", async () => {
     mockPost.mockResolvedValue({ data: { data: { token: "admin-tok" } } });
-    const targetPub = makePublication({
-      source: Track.Source.ScreenShare,
-      isSubscribed: false,
-    });
 
     const { rerender } = renderHook(
-      ({ target }: { target: string | null }) =>
-        useLiveKitViewer({ workspaceId: "ws-1", targetSubmissionId: target }),
+      ({ target }: { target: string | null }) => useLiveKitViewer({ targetSubmissionId: target }),
       { initialProps: { target: "cand-1" as string | null } }
     );
-    const room = roomInstances[roomInstances.length - 1];
-    room.remoteParticipants.set("p1", makeParticipant("candidate-cand-2", [targetPub]));
+    const first = roomInstances[roomInstances.length - 1];
 
-    // Connect first
-    await act(async () => {
-      room.emit(RoomEvent.Connected);
-    });
-    targetPub.setSubscribed.mockClear();
-
-    // Switch target to cand-2 — its screen share should now be subscribed
     await act(async () => {
       rerender({ target: "cand-2" });
     });
 
-    expect(targetPub.setSubscribed).toHaveBeenCalledWith(true);
+    expect(first.disconnect).toHaveBeenCalled();
+    expect(roomInstances).toHaveLength(2);
+    expect(mockPost).toHaveBeenLastCalledWith("/live-interviews/livekit-token", {
+      submission_id: "cand-2",
+    });
   });
 
   it("ignores TrackSubscribed when the track source is not screen share", async () => {
     mockPost.mockResolvedValue({ data: { data: { token: "admin-tok" } } });
-    const { result } = renderHook(() =>
-      useLiveKitViewer({ workspaceId: "ws-1", targetSubmissionId: "cand-3" })
-    );
+    const { result } = renderHook(() => useLiveKitViewer({ targetSubmissionId: "cand-3" }));
     const room = roomInstances[roomInstances.length - 1];
     const cameraTrack = { source: Track.Source.Camera } as unknown;
 
@@ -630,9 +631,7 @@ describe("useLiveKitViewer", () => {
 
   it("keeps screenTrack on TrackUnsubscribed for a different (non-matching) track", async () => {
     mockPost.mockResolvedValue({ data: { data: { token: "admin-tok" } } });
-    const { result } = renderHook(() =>
-      useLiveKitViewer({ workspaceId: "ws-1", targetSubmissionId: "cand-3" })
-    );
+    const { result } = renderHook(() => useLiveKitViewer({ targetSubmissionId: "cand-3" }));
     const room = roomInstances[roomInstances.length - 1];
     const track = { source: Track.Source.ScreenShare } as unknown;
     const otherTrack = { source: Track.Source.ScreenShare } as unknown;

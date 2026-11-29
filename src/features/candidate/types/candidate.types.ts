@@ -1,3 +1,15 @@
+import type { AccessGateStatus } from "@/constants/enums";
+
+// ─── New-assessment approval ──────────────────────────────────────────────────
+
+/** What the candidate endpoints return INSTEAD of assessment details while approval is needed. */
+export interface AccessRequestState {
+  status: AccessGateStatus;
+  requested_at?: string;
+  expires_at?: string;
+  retry_at?: string;
+}
+
 // ─── Registration ─────────────────────────────────────────────────────────────
 
 export interface GooglePrefillData {

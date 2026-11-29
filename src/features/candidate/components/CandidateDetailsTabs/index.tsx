@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import styles from "./CandidateDetailsTabs.module.css";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
@@ -11,7 +11,16 @@ import { clsx, formatDateTime, parseApiDate } from "@/utils/helpers";
 import { getAssessmentAccessibility } from "@/utils/assessmentSession";
 import { api } from "@/utils/api";
 import { API_ENDPOINTS } from "@/constants/api";
-import { generateAndDownloadPDF } from "@/features/candidate/components/SubmissionReportPDF";
+
+// @react-pdf/renderer is very large; load it only when a report is actually downloaded.
+const generateAndDownloadPDF = async (
+  ...args: Parameters<
+    typeof import("@/features/candidate/components/SubmissionReportPDF").generateAndDownloadPDF
+  >
+) => {
+  const mod = await import("@/features/candidate/components/SubmissionReportPDF");
+  return mod.generateAndDownloadPDF(...args);
+};
 import toast from "react-hot-toast";
 import {
   IconOverview,
@@ -54,6 +63,8 @@ interface CandidateDetailsTabsProps {
   data: CandidateSubmissionDetail;
   workspaceId: string;
   assessmentId: string;
+  /** Version being viewed ("current" or a number) — scopes the screenshots request. */
+  version?: string;
   onRefresh: () => void;
 }
 
@@ -665,7 +676,7 @@ function getReviewQuestionTypeLabel(type: string): string {
   return "Descriptive";
 }
 
-function QuestionReview({
+const QuestionReview = memo(function QuestionReview({
   index,
   qa,
   isValidated,
@@ -703,7 +714,15 @@ function QuestionReview({
       </div>
 
       {qa.question_text && <RichText className={styles.questionText}>{qa.question_text}</RichText>}
-      {qa.image_url && <img src={qa.image_url} alt="" className={styles.questionImage} />}
+      {qa.image_url && (
+        <img
+          src={qa.image_url}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className={styles.questionImage}
+        />
+      )}
 
       {isMcq && qa.options.length > 0 && (
         <div className={styles.optionList}>
@@ -729,7 +748,15 @@ function QuestionReview({
                     )}
                   />
                 )}
-                {opt.image_url && <img src={opt.image_url} alt="" className={styles.optionImage} />}
+                {opt.image_url && (
+                  <img
+                    src={opt.image_url}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className={styles.optionImage}
+                  />
+                )}
                 {opt.text && <span className={styles.optionText}>{opt.text}</span>}
               </div>
             );
@@ -756,7 +783,7 @@ function QuestionReview({
       )}
     </article>
   );
-}
+});
 
 interface RoundsReviewProps {
   rounds: RoundResult[];
@@ -1035,7 +1062,12 @@ function MalpracticeTab({ events }: Readonly<{ events: MalpracticeEvent[] }>) {
                           })
                         }
                       >
-                        <img src={face_image_url} alt="Face capture" />
+                        <img
+                          src={face_image_url}
+                          alt="Face capture"
+                          loading="lazy"
+                          decoding="async"
+                        />
                       </button>
                     ) : (
                       <span className={styles.mpEmpty}>—</span>
@@ -1054,7 +1086,12 @@ function MalpracticeTab({ events }: Readonly<{ events: MalpracticeEvent[] }>) {
                           })
                         }
                       >
-                        <img src={screen_image_url} alt="Screen capture" />
+                        <img
+                          src={screen_image_url}
+                          alt="Screen capture"
+                          loading="lazy"
+                          decoding="async"
+                        />
                       </button>
                     ) : (
                       <span className={styles.mpEmpty}>—</span>
@@ -1188,46 +1225,122 @@ function MalpracticeTab({ events }: Readonly<{ events: MalpracticeEvent[] }>) {
 
 // ─── Screenshots Tab ─────────────────────────────────────────────────────────
 
-function ScreenshotsTab({
-  screenshots,
-}: Readonly<{ screenshots: CandidateSubmissionDetail["screenshots"] }>) {
-  const [preview, setPreview] = useState<MediaPreview | null>(null);
+const SCREENSHOT_PAGE_SIZE = 24;
 
-  if (screenshots.length === 0) {
+function ScreenshotsTab({
+  workspaceId,
+  assessmentId,
+  candidateId,
+  version,
+  total,
+}: Readonly<{
+  workspaceId: string;
+  assessmentId: string;
+  candidateId: string;
+  version: string;
+  total: number;
+}>) {
+  const [preview, setPreview] = useState<MediaPreview | null>(null);
+  const [items, setItems] = useState<CandidateSubmissionDetail["screenshots"]>([]);
+  const [page, setPage] = useState(0);
+  const [hasMore, setHasMore] = useState(total > 0);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  // Screenshots are fetched a page at a time, only once this tab is opened.
+  const loadNext = useCallback(
+    async (nextPage: number, signal?: { cancelled: boolean }) => {
+      setLoading(true);
+      setFailed(false);
+      try {
+        const resp = await api.get(
+          API_ENDPOINTS.ASSESSMENTS.CANDIDATE_SCREENSHOTS(workspaceId, assessmentId, candidateId),
+          { params: { version, page: nextPage, page_size: SCREENSHOT_PAGE_SIZE } }
+        );
+        if (signal?.cancelled) return;
+        const body = resp.data.data as {
+          screenshots: CandidateSubmissionDetail["screenshots"];
+          has_more: boolean;
+        };
+        setItems((prev) => (nextPage === 1 ? body.screenshots : [...prev, ...body.screenshots]));
+        setHasMore(body.has_more);
+        setPage(nextPage);
+      } catch {
+        if (!signal?.cancelled) setFailed(true);
+      } finally {
+        if (!signal?.cancelled) setLoading(false);
+      }
+    },
+    [workspaceId, assessmentId, candidateId, version]
+  );
+
+  useEffect(() => {
+    setItems([]);
+    setPage(0);
+    setHasMore(total > 0);
+    if (total === 0) return;
+    const signal = { cancelled: false };
+    void loadNext(1, signal);
+    return () => {
+      signal.cancelled = true;
+    };
+  }, [loadNext, total]);
+
+  if (total === 0) {
     return <p className={styles.emptyPlaceholder}>No screenshots captured.</p>;
   }
 
   return (
-    <div className={styles.screenshotGrid}>
-      {screenshots.map((screenshot) => (
-        <figure key={`${screenshot.url}-${screenshot.taken_at}`} className={styles.screenshotItem}>
-          <button
-            type="button"
-            className={styles.screenshotButton}
-            onClick={() =>
-              setPreview({
-                kind: "image",
-                url: screenshot.url,
-                title: `Round ${screenshot.round} — ${parseApiDate(
-                  screenshot.taken_at
-                ).toLocaleString()}`,
-              })
-            }
+    <>
+      <div className={styles.screenshotGrid}>
+        {items.map((screenshot) => (
+          <figure
+            key={`${screenshot.url}-${screenshot.taken_at}`}
+            className={styles.screenshotItem}
           >
-            <img
-              src={screenshot.url}
-              alt={`Screenshot from Round ${screenshot.round}`}
-              className={styles.screenshotImage}
-            />
-          </button>
-          <figcaption className={styles.screenshotCaption}>
-            <span className={styles.screenshotRound}>Round {screenshot.round}</span>
-            <span className={styles.screenshotTime}>
-              {parseApiDate(screenshot.taken_at).toLocaleString()}
-            </span>
-          </figcaption>
-        </figure>
-      ))}
+            <button
+              type="button"
+              className={styles.screenshotButton}
+              onClick={() =>
+                setPreview({
+                  kind: "image",
+                  url: screenshot.url,
+                  title: `Round ${screenshot.round} — ${parseApiDate(
+                    screenshot.taken_at
+                  ).toLocaleString()}`,
+                })
+              }
+            >
+              <img
+                src={screenshot.url}
+                alt={`Screenshot from Round ${screenshot.round}`}
+                loading="lazy"
+                decoding="async"
+                className={styles.screenshotImage}
+              />
+            </button>
+            <figcaption className={styles.screenshotCaption}>
+              <span className={styles.screenshotRound}>Round {screenshot.round}</span>
+              <span className={styles.screenshotTime}>
+                {parseApiDate(screenshot.taken_at).toLocaleString()}
+              </span>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+
+      {failed && <p className={styles.emptyPlaceholder}>Failed to load screenshots.</p>}
+      {(hasMore || failed) && (
+        <div style={{ display: "flex", justifyContent: "center", padding: 16 }}>
+          <Button
+            variant="secondary"
+            isLoading={loading}
+            onClick={() => void loadNext(failed && page === 0 ? 1 : page + 1)}
+          >
+            {failed ? "Retry" : `Load more (${items.length} of ${total})`}
+          </Button>
+        </div>
+      )}
 
       <Modal
         isOpen={preview !== null}
@@ -1239,7 +1352,7 @@ function ScreenshotsTab({
           <img src={preview.url} alt={preview.title} className={styles.mpPreviewImage} />
         )}
       </Modal>
-    </div>
+    </>
   );
 }
 
@@ -1249,6 +1362,7 @@ export function CandidateDetailsTabs({
   data,
   workspaceId,
   assessmentId,
+  version = "current",
   onRefresh,
 }: Readonly<CandidateDetailsTabsProps>) {
   const [activeTabId, setActiveTabId] = useState(TABS[0].id);
@@ -1270,7 +1384,15 @@ export function CandidateDetailsTabs({
   } else if (activeTab.id === "malpractice") {
     panelContent = <MalpracticeTab events={data.malpractice_events} />;
   } else if (activeTab.id === "screenshots") {
-    panelContent = <ScreenshotsTab screenshots={data.screenshots} />;
+    panelContent = (
+      <ScreenshotsTab
+        workspaceId={workspaceId}
+        assessmentId={assessmentId}
+        candidateId={data.candidate.id}
+        version={version}
+        total={data.screenshot_count ?? data.screenshots.length}
+      />
+    );
   }
 
   return (

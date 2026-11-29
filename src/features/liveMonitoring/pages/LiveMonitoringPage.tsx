@@ -1,24 +1,30 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { Header } from "@/components/layout/Header";
 import { FilterBar } from "@/components/shared/FilterBar";
 import { Badge } from "@/components/ui/Badge";
 import { Spinner } from "@/components/ui/Spinner";
-import { IconLiveInterview } from "@/assets/icons";
+import { IconEye, IconLiveInterview, IconAlertTriangle } from "@/assets/icons";
 import api from "@/utils/api";
 import { useDebounce } from "@/hooks/useDebounce";
 import { STATUS_COLORS } from "@/constants/statusColors";
 import { CONFIG } from "@/constants/config";
 import { API_ENDPOINTS } from "@/constants/api";
+import { ROUTES } from "@/constants/routes";
 import { getInitials, getAvatarColor, formatDateTime } from "@/utils/helpers";
 import { useAppSelector } from "@/store/hooks";
 import { useLiveKitViewer } from "@/features/candidate/hooks/useLiveKit";
 import { CandidateStreamPanel } from "../components/CandidateStreamPanel";
 import type { LiveSession } from "../types";
+import { compareByViolations } from "../utils/sortSessions";
 
 import styles from "./LiveMonitoringPage.module.css";
 
 // ─── Admin WebSocket hook (global cross-workspace events) ────────────────────
+
+const LIVE_PAGE_SIZE = 5_000;
+const REFETCH_DEBOUNCE_MS = 1_000;
 
 const WS_MAX_RETRIES = 10;
 const WS_BASE_BACKOFF_MS = 1_000;
@@ -117,6 +123,75 @@ function useAdminWebSocket(onEvent: (event: Record<string, unknown>) => void) {
   return sendRef;
 }
 
+// ─── Session row ─────────────────────────────────────────────────────────────
+
+interface SessionRowProps {
+  session: LiveSession;
+  isSelected: boolean;
+  onSelect: (session: LiveSession) => void;
+  onViewDetails: (session: LiveSession) => void;
+}
+
+// Memoised so a WS event touching one candidate re-renders one row, not all of them.
+const SessionRow = memo(function SessionRow({
+  session,
+  isSelected,
+  onSelect,
+  onViewDetails,
+}: SessionRowProps) {
+  const statusColor = STATUS_COLORS[session.status as keyof typeof STATUS_COLORS];
+  const canViewDetails = !!(session.workspace_id && session.assessment_id && session.candidate_id);
+
+  return (
+    <div className={styles.sessionRow}>
+      <button
+        type="button"
+        className={`${styles.sessionCard} ${isSelected ? styles.sessionCardSelected : ""}`}
+        onClick={() => onSelect(session)}
+      >
+        <div className={styles.cardLeft}>
+          <div
+            className={styles.avatar}
+            style={{ background: getAvatarColor(session.candidate_name) }}
+          >
+            {getInitials(session.candidate_name)}
+          </div>
+          <div className={styles.liveRing} />
+        </div>
+        <div className={styles.cardBody}>
+          <p className={styles.name}>{session.candidate_name}</p>
+          <p className={styles.assessment}>{session.assessment_name}</p>
+          <p className={styles.meta}>
+            Round {session.current_round} · Started {formatDateTime(session.started_at)}
+            {session.malpractice_count > 0 && (
+              <span className={styles.malBadge}>
+                <IconAlertTriangle size={12} /> {session.malpractice_count} violation
+                {session.malpractice_count === 1 ? "" : "s"}
+              </span>
+            )}
+          </p>
+        </div>
+        <div className={styles.cardRight}>
+          <Badge variant={statusColor?.variant ?? "default"}>
+            {statusColor?.label ?? session.status}
+          </Badge>
+          <span className={styles.watchLabel}>{isSelected ? "Watching" : "Watch"}</span>
+        </div>
+      </button>
+      <button
+        type="button"
+        className={styles.detailsBtn}
+        onClick={() => onViewDetails(session)}
+        disabled={!canViewDetails}
+        aria-label={`View details for ${session.candidate_name}`}
+        title="View candidate assessment details"
+      >
+        <IconEye size={16} />
+      </button>
+    </div>
+  );
+});
+
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function LiveMonitoringPage() {
@@ -124,13 +199,17 @@ export default function LiveMonitoringPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [selectedSession, setSelectedSession] = useState<LiveSession | null>(null);
+  const navigate = useNavigate();
 
   const debouncedSearch = useDebounce(search, 300);
 
   // ── Initial data fetch ───────────────────────────────────────────────────
   const fetchSessions = useCallback(async () => {
     try {
-      const { data } = await api.get(API_ENDPOINTS.LIVE_MONITORING.ACTIVE_SESSIONS);
+      // No pagination: load the whole live set in one request, most violations first.
+      const { data } = await api.get(API_ENDPOINTS.LIVE_MONITORING.ACTIVE_SESSIONS, {
+        params: { page: 1, page_size: LIVE_PAGE_SIZE, sort_by: "malpractice_count" },
+      });
       setSessions((data.data?.live_interviews as LiveSession[]) ?? []);
     } catch {
       // handled gracefully — WS updates will keep list fresh
@@ -144,13 +223,29 @@ export default function LiveMonitoringPage() {
   }, [fetchSessions]);
 
   // ── Admin WebSocket — real-time updates ──────────────────────────────────
+  // A burst of candidate_connected events (exam start) collapses into one refetch.
+  const refetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleRefetch = useCallback(() => {
+    if (refetchTimerRef.current) return;
+    refetchTimerRef.current = setTimeout(() => {
+      refetchTimerRef.current = null;
+      void fetchSessions();
+    }, REFETCH_DEBOUNCE_MS);
+  }, [fetchSessions]);
+  useEffect(
+    () => () => {
+      if (refetchTimerRef.current) clearTimeout(refetchTimerRef.current);
+    },
+    []
+  );
+
   const handleWsEvent = useCallback(
     (event: Record<string, unknown>) => {
       const type = event.type as string;
 
       if (type === "candidate_connected") {
         // Re-fetch to get full session object (only submission_id arrives via WS)
-        void fetchSessions();
+        scheduleRefetch();
       }
 
       if (type === "candidate_disconnected") {
@@ -175,7 +270,7 @@ export default function LiveMonitoringPage() {
         );
       }
     },
-    [fetchSessions]
+    [scheduleRefetch]
   );
 
   const wsSendRef = useAdminWebSocket(handleWsEvent);
@@ -186,7 +281,6 @@ export default function LiveMonitoringPage() {
     isConnected: lkConnected,
     connectionError: lkError,
   } = useLiveKitViewer({
-    workspaceId: selectedSession?.workspace_id ?? null,
     targetSubmissionId: selectedSession?.submission_id ?? null,
   });
 
@@ -217,14 +311,36 @@ export default function LiveMonitoringPage() {
     }
   }, []);
 
-  // ── Filtering ────────────────────────────────────────────────────────────
-  const filtered = sessions.filter((s) => {
-    if (!debouncedSearch) return true;
+  // ── Filtering + violation sort ───────────────────────────────────────────
+  const filtered = useMemo(() => {
     const q = debouncedSearch.toLowerCase();
-    return (
-      s.candidate_name.toLowerCase().includes(q) || s.assessment_name.toLowerCase().includes(q)
-    );
-  });
+    const list = q
+      ? sessions.filter(
+          (s) =>
+            s.candidate_name.toLowerCase().includes(q) ||
+            s.assessment_name.toLowerCase().includes(q)
+        )
+      : sessions;
+    return [...list].sort(compareByViolations);
+  }, [sessions, debouncedSearch]);
+
+  const handleSelect = useCallback((session: LiveSession) => {
+    setSelectedSession((prev) => (prev?.submission_id === session.submission_id ? null : session));
+  }, []);
+
+  const handleViewDetails = useCallback(
+    (session: LiveSession) => {
+      if (!session.assessment_id || !session.candidate_id) return;
+      navigate(
+        ROUTES.ADMIN.candidateDetail(
+          session.workspace_id,
+          session.assessment_id,
+          session.candidate_id
+        )
+      );
+    },
+    [navigate]
+  );
 
   // ── Render ───────────────────────────────────────────────────────────────
   let sessionContent: React.ReactNode;
@@ -245,46 +361,15 @@ export default function LiveMonitoringPage() {
   } else {
     sessionContent = (
       <div className={styles.sessionList}>
-        {filtered.map((session) => {
-          const statusColor = STATUS_COLORS[session.status as keyof typeof STATUS_COLORS];
-          const isSelected = selectedSession?.submission_id === session.submission_id;
-          const avatarBg = getAvatarColor(session.candidate_name);
-
-          return (
-            <button
-              key={session.submission_id}
-              type="button"
-              className={`${styles.sessionCard} ${isSelected ? styles.sessionCardSelected : ""}`}
-              onClick={() => setSelectedSession(isSelected ? null : session)}
-            >
-              <div className={styles.cardLeft}>
-                <div className={styles.avatar} style={{ background: avatarBg }}>
-                  {getInitials(session.candidate_name)}
-                </div>
-                <div className={styles.liveRing} />
-              </div>
-              <div className={styles.cardBody}>
-                <p className={styles.name}>{session.candidate_name}</p>
-                <p className={styles.assessment}>{session.assessment_name}</p>
-                <p className={styles.meta}>
-                  Round {session.current_round} · Started {formatDateTime(session.started_at)}
-                  {session.malpractice_count > 0 && (
-                    <span className={styles.malBadge}>
-                      ⚠ {session.malpractice_count} violation
-                      {session.malpractice_count === 1 ? "" : "s"}
-                    </span>
-                  )}
-                </p>
-              </div>
-              <div className={styles.cardRight}>
-                <Badge variant={statusColor?.variant ?? "default"}>
-                  {statusColor?.label ?? session.status}
-                </Badge>
-                <span className={styles.watchLabel}>{isSelected ? "Watching" : "Watch"}</span>
-              </div>
-            </button>
-          );
-        })}
+        {filtered.map((session) => (
+          <SessionRow
+            key={session.submission_id}
+            session={session}
+            isSelected={selectedSession?.submission_id === session.submission_id}
+            onSelect={handleSelect}
+            onViewDetails={handleViewDetails}
+          />
+        ))}
       </div>
     );
   }

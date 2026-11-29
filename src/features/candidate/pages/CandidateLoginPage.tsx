@@ -1,5 +1,5 @@
-import { lazy, Suspense, useRef, useState } from "react";
-import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -9,18 +9,86 @@ import styles from "./CandidateLoginPage.module.css";
 import { useAppDispatch } from "@/store";
 import { candidateLogin, setAuthData } from "@/store/slices/authSlice";
 import { api, extractApiErrorMessage } from "@/utils/api";
-import { IconMail, IconLock, IconEye, IconEyeOff, IconArrowRight } from "@/assets/icons";
+import {
+  IconMail,
+  IconLock,
+  IconEye,
+  IconEyeOff,
+  IconArrowRight,
+  IconLogin,
+  IconSparkles,
+} from "@/assets/icons";
 import { Tooltip } from "@/components/ui/Tooltip";
-import logoUrl from "@/assets/favicon.svg";
 import toast from "react-hot-toast";
 import { ROUTES } from "@/constants/routes";
 import { API_ENDPOINTS } from "@/constants/api";
 import { candidateLoginSchema, CandidateLoginForm } from "@/features/auth/constants";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { SoftSuaveMark } from "../components/SoftSuaveBrand";
 
 // Three.js is heavy: load it after first paint so the form is interactive immediately.
-const HeroScene = lazy(() => import("../components/HeroScene"));
+const AIExperienceScene = lazy(() => import("../components/AIExperience"));
 
-const HERO_SRC = "/candidate/login.webp";
+/** Widest the real Google button may be (a Google Identity Services limit). */
+const GOOGLE_BUTTON_MAX_WIDTH = 400;
+
+/** The tilted gradient tile at the top-left of the glass card; each page passes its own icon. */
+export function AuthBadge({ children }: Readonly<{ children: ReactNode }>) {
+  return (
+    <span className={styles.badge} aria-hidden="true">
+      {children}
+    </span>
+  );
+}
+
+/** Company logo and name at the top of the card, then a sub text that names the page. */
+export function AuthCardHeader({ subtitle }: Readonly<{ subtitle: ReactNode }>) {
+  return (
+    <div className={styles.greeting}>
+      <div className={styles.cardBrand}>
+        <SoftSuaveMark size={46} />
+        <h1 className={styles.cardBrandText}>
+          <span className={styles.brandName}>SoftSuave</span>
+        </h1>
+      </div>
+      <p className={styles.welcomeSub}>{subtitle}</p>
+      <p className={styles.sparkRule} aria-hidden="true">
+        <IconSparkles size={14} />
+      </p>
+    </div>
+  );
+}
+
+function BriefcaseIcon() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+      <rect x="3" y="7.5" width="18" height="12.5" rx="3" fill="#fff" fillOpacity="0.95" />
+      <path
+        d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5"
+        stroke="#fff"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      <path d="m12 11.2.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z" fill="#6366f1" />
+    </svg>
+  );
+}
+
+/** Tracks an element's width so the real Google button can be sized to its styled twin. */
+function useElementWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setWidth(Math.round(entry.contentRect.width));
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
 
 function GoogleIcon() {
   return (
@@ -50,6 +118,8 @@ export default function CandidateLoginPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [showPass, setShowPass] = useState(false);
+  const ids = { email: useId(), password: useId(), error: useId() };
+  const [googleWrapRef, googleWidth] = useElementWidth<HTMLDivElement>();
   const shareLink = searchParams.get("share");
 
   const {
@@ -100,47 +170,65 @@ export default function CandidateLoginPage() {
   };
 
   return (
-    <AuthCard>
-      <div className={styles.logo}>
-        <img src={logoUrl} width="52" height="52" alt="Talentia" className={styles.logoIcon} />
-        <h1 className={styles.appName}>Talentia</h1>
-        <span className={styles.tagline}>Candidate Portal</span>
-      </div>
+    <AuthCard
+      badge={
+        <AuthBadge>
+          <BriefcaseIcon />
+        </AuthBadge>
+      }
+    >
+      <AuthCardHeader
+        subtitle={
+          <>
+            Welcome to the <strong>Interview Portal</strong>. Step into your next opportunity with
+            SoftSuave.
+          </>
+        }
+      />
 
-      <div className={styles.greeting}>
-        <h2 className={styles.welcome}>
-          Welcome <span className={styles.welcomeAccent}>Back!</span>
-        </h2>
-        <p className={styles.welcomeSub}>Sign in to continue your journey.</p>
-      </div>
-
-      <form onSubmit={handleSubmit(onSubmit)} className={styles.form}>
+      <form onSubmit={handleSubmit(onSubmit)} className={styles.form} noValidate>
         <div className={styles.formGroup}>
+          <label htmlFor={ids.email} className={styles.srOnly}>
+            Email address
+          </label>
           <div className={styles.inputWrapper}>
             <span className={styles.inputIcon}>
-              <IconMail size={17} />
+              <IconMail size={18} />
             </span>
             <input
+              id={ids.email}
               className={styles.input}
               type="email"
               placeholder="Enter your email address"
               autoComplete="email"
+              aria-invalid={!!errors.email}
+              aria-describedby={errors.email ? `${ids.email}-err` : undefined}
               {...register("email")}
             />
           </div>
-          {errors.email && <p className={styles.error}>{errors.email.message}</p>}
+          {errors.email && (
+            <p id={`${ids.email}-err`} className={styles.error} role="alert">
+              {errors.email.message}
+            </p>
+          )}
         </div>
 
         <div className={styles.formGroup}>
+          <label htmlFor={ids.password} className={styles.srOnly}>
+            Password
+          </label>
           <div className={styles.inputWrapper}>
             <span className={styles.inputIcon}>
-              <IconLock size={17} />
+              <IconLock size={18} />
             </span>
             <input
+              id={ids.password}
               className={`${styles.input} ${styles.inputPassword}`}
               type={showPass ? "text" : "password"}
               placeholder="Enter your password"
               autoComplete="current-password"
+              aria-invalid={!!errors.password}
+              aria-describedby={errors.password ? `${ids.password}-err` : undefined}
               {...register("password")}
             />
             <Tooltip content={showPass ? "Hide password" : "Show password"}>
@@ -150,14 +238,22 @@ export default function CandidateLoginPage() {
                 onClick={() => setShowPass((p) => !p)}
                 aria-label={showPass ? "Hide password" : "Show password"}
               >
-                {showPass ? <IconEyeOff size={16} /> : <IconEye size={16} />}
+                {showPass ? <IconEyeOff size={18} /> : <IconEye size={18} />}
               </button>
             </Tooltip>
           </div>
-          {errors.password && <p className={styles.error}>{errors.password.message}</p>}
+          {errors.password && (
+            <p id={`${ids.password}-err`} className={styles.error} role="alert">
+              {errors.password.message}
+            </p>
+          )}
         </div>
 
-        {errors.root && <p className={styles.error}>{errors.root.message}</p>}
+        {errors.root && (
+          <p id={ids.error} className={styles.error} role="alert">
+            {errors.root.message}
+          </p>
+        )}
 
         <button type="submit" className={styles.loginBtn} disabled={isSubmitting}>
           {isSubmitting ? (
@@ -166,7 +262,8 @@ export default function CandidateLoginPage() {
             </>
           ) : (
             <>
-              Login Now <IconArrowRight size={16} className={styles.arrow} />
+              <IconLogin size={18} /> Login Now{" "}
+              <IconArrowRight size={16} className={styles.arrow} />
             </>
           )}
         </button>
@@ -177,8 +274,8 @@ export default function CandidateLoginPage() {
           <span>OR</span>
         </p>
 
-        <div className={styles.socialWrap}>
-          <button type="button" className={styles.socialBtn} tabIndex={-1}>
+        <div className={styles.socialWrap} ref={googleWrapRef}>
+          <button type="button" className={styles.socialBtn} tabIndex={-1} aria-hidden="true">
             <GoogleIcon />
             <span>Continue with Google</span>
           </button>
@@ -186,7 +283,7 @@ export default function CandidateLoginPage() {
             <GoogleLogin
               onSuccess={handleGoogleLogin}
               onError={() => undefined}
-              width="320"
+              width={String(Math.min(googleWidth || 320, GOOGLE_BUTTON_MAX_WIDTH))}
               text="continue_with"
               shape="rectangular"
             />
@@ -197,7 +294,7 @@ export default function CandidateLoginPage() {
       <p className={styles.footer}>
         Don't have an account?{" "}
         <Link to={registerPath} className={styles.link}>
-          Register here
+          Register here <IconArrowRight size={13} />
         </Link>
       </p>
     </AuthCard>
@@ -205,64 +302,65 @@ export default function CandidateLoginPage() {
 }
 
 /** The frosted glass card shared by the candidate Login and Register pages. */
-export function AuthCard({ children }: Readonly<{ children: ReactNode }>) {
-  return <div className={styles.card}>{children}</div>;
+export function AuthCard({
+  children,
+  badge,
+}: Readonly<{ children: ReactNode; badge?: ReactNode }>) {
+  return (
+    <div className={styles.card}>
+      {badge}
+      {children}
+    </div>
+  );
 }
 
 /**
- * Shared shell for the candidate Login and Register pages: the hero photo, its animation and the
- * headline stay mounted while only the glass card (the routed page) changes.
+ * Shared shell for the candidate Login and Register pages: the branded backdrop, the Three.js AI
+ * scene and the headline stay mounted while only the glass card (the routed page)
+ * changes.
  */
 export function AuthHeroLayout() {
-  const pageRef = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
   const wide = pathname === ROUTES.CANDIDATE.REGISTER;
-
-  // Pointer parallax for the CSS layers (the Three.js scene is positioned from the same anchor).
-  const handleMouseMove = (e: ReactMouseEvent<HTMLDivElement>) => {
-    const el = pageRef.current;
-    if (!el) return;
-    el.style.setProperty("--px", String((e.clientX / window.innerWidth) * 2 - 1));
-    el.style.setProperty("--py", String((e.clientY / window.innerHeight) * 2 - 1));
-  };
+  const compact = useMediaQuery("(max-width: 768px)");
 
   return (
-    <div className={styles.page} ref={pageRef} onMouseMove={handleMouseMove}>
-      <div className={styles.backdrop} aria-hidden="true">
-        {/* a blurred strip of the photo's left side fills any edge the sharp photo does not reach */}
-        <div className={styles.backdropBlur} />
-        <div className={styles.heroWrap}>
-          {/* mirrored copy continues the skyline to the left of the photo, seamlessly */}
-          <img src={HERO_SRC} alt="" className={styles.heroMirror} draggable={false} />
-          <img
-            src={HERO_SRC}
-            alt=""
-            className={styles.hero}
-            draggable={false}
-            onContextMenu={(e) => e.preventDefault()}
-          />
-        </div>
-        <div className={styles.scrim} />
-      </div>
-      <Suspense fallback={null}>
-        <HeroScene />
-      </Suspense>
+    <div className={styles.page}>
+      <div className={styles.backdrop} aria-hidden="true" />
 
-      <main className={`${styles.content} ${wide ? styles.contentWide : ""}`}>
-        <section className={styles.cardCol}>
-          <Outlet />
-        </section>
-
+      {/* right column: headline on top, scene below it, so the two can never overlap */}
+      <div className={styles.rightCol}>
         <section className={styles.infoCol}>
           <h2 className={styles.headline}>
-            Your Next <span className={styles.headlineAccent}>Opportunity</span>
-            <br />
+            Your Next <br />
+            <span className={styles.headlineAccent}>Opportunity</span> <br />
             Starts Here
           </h2>
           <p className={styles.pitch}>
             Showcase your skills, complete your assessments, and take the next step in your career
-            with Soft Suave.
+            with <strong>SoftSuave</strong>.
           </p>
+        </section>
+        {!compact && (
+          <div className={styles.sceneLayer}>
+            <Suspense fallback={null}>
+              <AIExperienceScene variant="full" />
+            </Suspense>
+          </div>
+        )}
+      </div>
+
+      <main className={`${styles.content} ${wide ? styles.contentWide : ""}`}>
+        <section className={styles.cardCol}>
+          {/* phones: only the robot's head, peeking over the top-right edge of the card */}
+          {compact && (
+            <div className={styles.peek}>
+              <Suspense fallback={null}>
+                <AIExperienceScene variant="head" />
+              </Suspense>
+            </div>
+          )}
+          <Outlet />
         </section>
       </main>
     </div>

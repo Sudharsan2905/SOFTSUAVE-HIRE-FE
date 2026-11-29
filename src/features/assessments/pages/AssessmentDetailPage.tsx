@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { AccessRequestsPanel } from "@/features/accessRequests/components/AccessRequestsPanel";
 import { createPortal } from "react-dom";
 import writeXlsxFile from "write-excel-file/browser";
 import { useParams, useNavigate } from "react-router-dom";
@@ -76,6 +77,9 @@ interface SubmissionWithCandidate extends Omit<Submission, "candidate"> {
   candidate?: { first_name?: string; last_name?: string; email?: string; id?: string };
   score_percentage?: number;
 }
+
+/** Select value for "no batch filter" (the Select cannot hold an empty option value). */
+const ALL_BATCHES = "__all__";
 
 interface SubmissionStats {
   total: number;
@@ -171,14 +175,17 @@ export default function AssessmentDetailPage() {
   const [submissions, setSubmissions] = useState<SubmissionWithCandidate[]>([]);
   const [meta, setMeta] = useState<PaginationMeta | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  // The submissions list is the main request; the assessment record and the stat counts load
+  // in the background once it has completed, so they never hold the table up.
+  const [listLoadedOnce, setListLoadedOnce] = useState(false);
   const [assessmentName, setAssessmentName] = useState("");
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("started_at");
   const [sortOrder, setSortOrder] = useState<SortOrder>("desc");
   const [status, setStatus] = useState("");
   const [result, setResult] = useState("");
-  // null until the assessment (and its batches) has loaded; "" means no batch filter.
-  const [batchId, setBatchId] = useState<string | null>(null);
+  // "" means every batch ("All Batches"), which is the default when the page opens.
+  const [batchId, setBatchId] = useState("");
   const [showEdit, setShowEdit] = useState(false);
   const [showBatchModal, setShowBatchModal] = useState(false);
   const [batchName, setBatchName] = useState("");
@@ -213,18 +220,16 @@ export default function AssessmentDetailPage() {
         const fetchedAssessment = data.data ?? null;
         setAssessment(fetchedAssessment);
         if (fetchedAssessment?.name) setAssessmentName(fetchedAssessment.name);
-        // Batch-1 (the first batch) is preselected on first load only.
-        setBatchId((prev) => prev ?? fetchedAssessment?.batch?.[0]?.bId ?? "");
         if (fetchedAssessment?.accessibility) {
           saveAssessmentAccessibility(fetchedAssessment.accessibility);
         }
       })
-      .catch(() => setBatchId((prev) => prev ?? ""));
+      .catch(() => undefined);
   }, [workspaceId, id]);
 
   useEffect(() => {
-    refreshAssessment();
-  }, [refreshAssessment]);
+    if (listLoadedOnce) refreshAssessment();
+  }, [refreshAssessment, listLoadedOnce]);
 
   const closeBatchModal = () => {
     setShowBatchModal(false);
@@ -261,12 +266,12 @@ export default function AssessmentDetailPage() {
 
   // Fetch aggregate stats from the dedicated BE endpoint
   useEffect(() => {
-    if (!workspaceId || !id) return;
+    if (!workspaceId || !id || !listLoadedOnce) return;
     api
       .get(API_ENDPOINTS.ASSESSMENTS.SUBMISSIONS_STATS(workspaceId, id))
       .then(({ data }) => setSubmissionStats(data.data ?? null))
       .catch(() => undefined);
-  }, [workspaceId, id]);
+  }, [workspaceId, id, listLoadedOnce]);
 
   // Close open menu on any outside click
   useEffect(() => {
@@ -367,7 +372,6 @@ export default function AssessmentDetailPage() {
   };
 
   const fetchSubmissions = useCallback(async () => {
-    if (batchId === null) return; // wait for the default batch to be resolved
     setIsLoading(true);
     try {
       const params = new URLSearchParams({
@@ -392,6 +396,7 @@ export default function AssessmentDetailPage() {
       toast.error(ASSESSMENT_ERRORS.SUBMISSIONS_LOAD_FAILED);
     } finally {
       setIsLoading(false);
+      setListLoadedOnce(true);
     }
   }, [
     id,
@@ -415,7 +420,10 @@ export default function AssessmentDetailPage() {
     reset();
   }, [debouncedSearch, sortBy, sortOrder, status, result, batchId, dateRange]);
 
-  const batchOptions = (assessment?.batch ?? []).map((b) => ({ value: b.bId, label: b.bName }));
+  const batchOptions = [
+    { value: ALL_BATCHES, label: "All Batches" },
+    ...(assessment?.batch ?? []).map((b) => ({ value: b.bId, label: b.bName })),
+  ];
 
   const EXPORT_OPTIONS = [
     { value: "all", label: "Export All" },
@@ -541,7 +549,7 @@ export default function AssessmentDetailPage() {
                 const candidateId = sub.candidate?.id ?? "";
                 return (
                   <tr key={sub.id}>
-                    <td>
+                    <td data-label="Candidate" className={styles.cellCandidate}>
                       <div className={styles.candidateCell}>
                         <div className={styles.avatar} style={{ background: getAvatarColor(name) }}>
                           {getInitials(name)}
@@ -552,20 +560,21 @@ export default function AssessmentDetailPage() {
                         </div>
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <StatusBadge status={sub.status} />
                     </td>
-                    <td>
+                    <td data-label="Percentage">
                       <ScoreRing pct={pct} roundsData={sub.rounds_data} />
                     </td>
-                    <td>
+                    <td data-label="Result">
                       <ResultBadge result={sub.result} />
                     </td>
-                    <td style={{ fontSize: 14, color: "var(--text-secondary)" }}>
+                    <td data-label="Round" style={{ fontSize: 14, color: "var(--text-secondary)" }}>
                       {sub.current_round}
                       {maxRounds === null ? "" : ` / ${maxRounds}`}
                     </td>
                     <td
+                      data-label="Malpractice"
                       style={{
                         fontSize: 14,
                         fontWeight: 600,
@@ -575,10 +584,13 @@ export default function AssessmentDetailPage() {
                     >
                       {sub.malpractice_count ?? 0} / 3
                     </td>
-                    <td style={{ fontSize: 13, color: "var(--text-secondary)" }}>
+                    <td
+                      data-label="Started"
+                      style={{ fontSize: 13, color: "var(--text-secondary)" }}
+                    >
                       {formatDateTime(sub.started_at)}
                     </td>
-                    <td>
+                    <td className={styles.cellActions}>
                       <div className={styles.actionBtnGroup}>
                         <Tooltip content="View Details" placement="top">
                           <button
@@ -643,7 +655,7 @@ export default function AssessmentDetailPage() {
         title={assessmentName || "Assessment"}
         subtitle={`${meta?.total ?? 0} submissions`}
         actions={
-          <div style={{ display: "flex", gap: 8 }}>
+          <div className={styles.headerActions}>
             <Button
               variant="secondary"
               leftIcon={<IconEdit size={14} />}
@@ -760,7 +772,9 @@ export default function AssessmentDetailPage() {
           <div>
             <p className={styles.statLabel}>Avg. Percentage</p>
             <p className={styles.statValue}>
-              {submissionStats ? `${submissionStats.avg_percentage.toFixed(1)}%` : "—"}
+              {submissionStats?.avg_percentage === undefined
+                ? "—"
+                : `${submissionStats.avg_percentage.toFixed(1)}%`}
             </p>
             <p className={styles.statSub}>
               {submissionStats?.pass_percentage === undefined
@@ -770,6 +784,14 @@ export default function AssessmentDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* Pending "new assessment" requests for THIS assessment (hidden when none) */}
+      <AccessRequestsPanel
+        workspaceId={workspaceId!}
+        assessmentId={id}
+        hideWhenEmpty
+        enabled={listLoadedOnce}
+      />
 
       <FilterBar
         search={search}
@@ -790,13 +812,13 @@ export default function AssessmentDetailPage() {
         dateRangePlaceholder="Started date"
         onRefresh={fetchSubmissions}
       >
-        {batchOptions.length > 0 && (
+        {(assessment?.batch?.length ?? 0) > 0 && (
           <div style={{ minWidth: 150, flex: 1 }}>
             <Select
               options={batchOptions}
               placeholder="Batch"
-              value={batchId ?? ""}
-              onChange={setBatchId}
+              value={batchId || ALL_BATCHES}
+              onChange={(v) => setBatchId(v === ALL_BATCHES ? "" : v)}
               fullWidth
             />
           </div>

@@ -38,6 +38,8 @@
 }
 
 .emptyIcon {
+  display: flex;
+  justify-content: center;
   font-size: 48px;
   margin-bottom: 16px;
   opacity: 0.4;

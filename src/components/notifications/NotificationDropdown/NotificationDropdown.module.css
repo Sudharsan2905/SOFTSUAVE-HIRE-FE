@@ -150,6 +150,8 @@
 }
 
 .emptyIcon {
+  display: flex;
+  justify-content: center;
   font-size: 32px;
   margin-bottom: 4px;
   opacity: 0.5;

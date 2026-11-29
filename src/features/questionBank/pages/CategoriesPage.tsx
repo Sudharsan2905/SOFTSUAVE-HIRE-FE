@@ -9,7 +9,13 @@ import { Input, Textarea } from "@/components/ui/Input";
 import { Pagination } from "@/components/ui/Pagination";
 import { Spinner } from "@/components/ui/Spinner";
 import { Badge } from "@/components/ui/Badge";
-import { IconPlus, IconEdit, IconDelete, IconQuestionBank, IconAlertTriangle } from "@/assets/icons";
+import {
+  IconPlus,
+  IconEdit,
+  IconDelete,
+  IconQuestionBank,
+  IconAlertTriangle,
+} from "@/assets/icons";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { api } from "@/utils/api";
 import { useDebounce } from "@/hooks/useDebounce";

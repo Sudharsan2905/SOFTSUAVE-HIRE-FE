@@ -1,12 +1,8 @@
-@keyframes floatY {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-7px);
-  }
-}
+/*
+ * SoftSuave Interview Portal: login + register shell.
+ * The palette below is local to this page (a deliberately branded, always-dark-right surface that
+ * does not follow the app theme), so the colours are tokens on .page rather than literals.
+ */
 
 @keyframes spin {
   to {
@@ -14,55 +10,392 @@
   }
 }
 
-.logo {
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeInRight {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes gradientShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes cardGlow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 46px rgb(99 102 241 / 35%),
+      0 28px 70px rgb(30 20 110 / 28%),
+      inset 0 1px 0 rgb(255 255 255 / 95%);
+  }
+  50% {
+    box-shadow:
+      0 0 70px rgb(124 58 237 / 50%),
+      0 28px 70px rgb(30 20 110 / 28%),
+      inset 0 1px 0 rgb(255 255 255 / 95%);
+  }
+}
+
+@keyframes ctaGlow {
+  0%,
+  100% {
+    box-shadow: 0 10px 28px rgb(79 70 229 / 45%);
+  }
+  50% {
+    box-shadow:
+      0 12px 38px rgb(56 130 246 / 70%),
+      0 0 22px rgb(168 85 247 / 45%);
+  }
+}
+
+@keyframes bgDrift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: translate3d(-1.5%, 1%, 0) scale(1.04);
+    opacity: 1;
+  }
+}
+
+/* ======================= Page shell ======================= */
+
+.page {
+  --ss-ink: #101a4d;
+  --ss-text: #0f172a;
+  --ss-muted: #64748b;
+  --ss-violet: #7c3aed;
+  --ss-indigo: #4f46e5;
+  --ss-blue: #2563eb;
+  --ss-cyan: #06b6d4;
+  --ss-card-left: clamp(16px, 7.5vw, 150px);
+  --ss-card-w: clamp(360px, 31vw, 520px);
+
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  overflow-x: hidden;
+  color: #fff;
+  background: #0c1150;
+}
+
+/* Light lavender on the left, deep navy on the right, with soft coloured light pools. */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(52vw 60vh at 80% 78%, rgb(79 70 229 / 55%), transparent 70%),
+    radial-gradient(34vw 40vh at 92% 6%, rgb(168 85 247 / 38%), transparent 70%),
+    radial-gradient(30vw 34vh at 58% 30%, rgb(14 165 233 / 18%), transparent 70%),
+    linear-gradient(
+      104deg,
+      #f1edff 0%,
+      #ded8fc 20%,
+      #c4baf3 31%,
+      #5a48c8 40%,
+      #231f86 50%,
+      #121660 66%,
+      #0b0f4a 100%
+    );
+}
+
+/* window mullions + warm horizon glow behind the scene */
+.backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 42%;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 150px, rgb(148 163 255 / 9%) 150px 153px),
+    linear-gradient(0deg, rgb(244 114 182 / 30%), rgb(168 85 247 / 14%) 30%, transparent 55%);
+  animation: bgDrift 16s ease-in-out infinite;
+}
+
+/* blurred city skyline in the distance */
+.backdrop::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 42%;
+  height: 58%;
+  opacity: 0.55;
+  filter: blur(5px);
+  background:
+    linear-gradient(#3a46b8, #3a46b8) 4% 100% / 5% 46% no-repeat,
+    linear-gradient(#2f3aa6, #2f3aa6) 11% 100% / 4% 62% no-repeat,
+    linear-gradient(#3a46b8, #3a46b8) 17% 100% / 6% 38% no-repeat,
+    linear-gradient(#2c3799, #2c3799) 27% 100% / 4% 55% no-repeat,
+    linear-gradient(#3a46b8, #3a46b8) 66% 100% / 5% 52% no-repeat,
+    linear-gradient(#2f3aa6, #2f3aa6) 73% 100% / 6% 70% no-repeat,
+    linear-gradient(#3a46b8, #3a46b8) 81% 100% / 4% 44% no-repeat,
+    linear-gradient(#2c3799, #2c3799) 88% 100% / 5% 60% no-repeat,
+    linear-gradient(#3a46b8, #3a46b8) 95% 100% / 5% 40% no-repeat;
+}
+
+/* Right column: the headline sits on top and the scene fills what is left below it. */
+.rightCol {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: calc(var(--ss-card-left) + var(--ss-card-w) - 1.5vw);
+  padding-right: 3vw;
+  z-index: 2;
   display: flex;
   flex-direction: column;
+  pointer-events: none;
+}
+
+.sceneLayer {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-bottom: 2vh;
+  pointer-events: auto;
+  /* fade the scene into the page on its left and bottom edges instead of a hard cut */
+  -webkit-mask-image:
+    linear-gradient(90deg, transparent 0, #000 9%), linear-gradient(180deg, #000 88%, transparent);
+  mask-image:
+    linear-gradient(90deg, transparent 0, #000 9%), linear-gradient(180deg, #000 88%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+
+.content {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: var(--ss-card-w) 1fr;
   align-items: center;
-  gap: 2px;
+  min-height: 100vh;
+  padding: 64px 0 28px var(--ss-card-left);
+  /* the scene underneath stays hoverable and clickable; only the card re-enables pointer events */
+  pointer-events: none;
+}
+
+.contentWide {
+  --ss-card-w: clamp(380px, 33vw, 520px);
+}
+
+.contentWide .card {
+  height: min(calc(100vh - 92px), 900px);
+}
+
+.cardCol {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  pointer-events: auto;
+}
+
+/* The phone-only robot: its body sits behind the card, so just the head shows above the top edge. */
+.peek {
+  position: absolute;
+  top: -108px;
+  right: 24px;
+  z-index: 0;
+  width: 150px;
+  height: 132px;
+}
+
+/* ======================= Headline ======================= */
+
+/* centred over the robot, with the headline's top edge level with the card's */
+.infoCol {
+  flex: none;
+  padding: 64px 2vw 0;
   text-align: center;
+  animation: fadeInRight 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s both;
 }
 
-.logoIcon {
-  margin-bottom: 4px;
-  animation: floatY 5s ease-in-out infinite;
-  filter: drop-shadow(0 6px 14px rgba(239, 68, 68, 0.3));
-}
-
-.appName {
-  font-size: 26px;
+.headline {
+  font-size: clamp(2rem, min(4.2vw, 7.4vh), 4.4rem);
   font-weight: 800;
-  letter-spacing: -0.4px;
-  color: #0f172a;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  color: #fff;
+  text-shadow: 0 6px 34px rgb(10 8 60 / 50%);
 }
 
-.tagline {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: #94a3b8;
+.headlineAccent {
+  display: inline-block;
+  padding-bottom: 0.06em;
+  background: linear-gradient(90deg, #c026d3, #8b5cf6, #38bdf8, #c026d3);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  animation: gradientShift 5s linear infinite alternate;
+}
+
+.pitch {
+  max-width: 460px;
+  margin: clamp(10px, 1.8vh, 22px) auto 0;
+  font-size: clamp(14px, 1.15vw, 17px);
+  line-height: 1.7;
+  color: rgb(226 232 240 / 94%);
+}
+
+.pitch strong {
+  font-weight: 700;
+  color: #38bdf8;
+}
+
+/* ======================= Glass card ======================= */
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  height: min(calc(100vh - 92px), 800px);
+  min-height: 520px;
+  padding: clamp(40px, 6vh, 54px) clamp(24px, 2.6vw, 40px) clamp(18px, 3vh, 28px);
+  border-radius: 34px;
+  background: linear-gradient(160deg, rgb(255 255 255 / 88%), rgb(236 233 255 / 80%));
+  border: 1px solid rgb(255 255 255 / 90%);
+  backdrop-filter: blur(26px) saturate(1.3);
+  -webkit-backdrop-filter: blur(26px) saturate(1.3);
+  z-index: 1;
+  animation:
+    fadeUp 0.85s cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    cardGlow 5s ease-in-out 0.85s infinite;
+
+  /* Light tokens read by the shared Input / Select / DatePicker / Button components. */
+  --bg-surface: #fff;
+  --border-default: #d4d8f0;
+  --border-strong: #a5acd6;
+  --text-primary: #0f172a;
+  --text-secondary: #1e293b;
+  --text-tertiary: #64748b;
+  --bg-muted: #e8e6f8;
+  --bg-hover: #ece9fb;
+  --bg-active: rgb(99 102 241 / 10%);
+  --radius-md: 12px;
+  --primary-50: #eef2ff;
+  --primary-100: #e0e7ff;
+  --primary-400: #818cf8;
+  --primary-500: #6366f1;
+  --primary-600: #5b4bdb;
+  --primary-700: #4338ca;
+  --action-color: #6d4ae6;
+  --action-color-hover: #5b3bd0;
+
+  /* shared field look: read by the Input / Select / DatePicker components (Register uses them) */
+  --field-height: 50px;
+  --field-radius: 999px;
+  --field-pad-x: 16px;
+  --field-focus: #4f46e5;
+  --field-focus-ring: 0 0 0 4px rgb(99 102 241 / 18%);
+  --field-label-size: 12.5px;
+  --field-label-weight: 600;
+}
+
+.badge {
+  position: absolute;
+  top: -26px;
+  left: 24px;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  transform: rotate(-8deg);
+  background: linear-gradient(145deg, #8b5cf6, #4f46e5 55%, #2563eb);
+  border: 2px solid rgb(255 255 255 / 70%);
+  color: #fff;
+  box-shadow:
+    0 10px 24px rgb(79 70 229 / 45%),
+    inset 0 2px 0 rgb(255 255 255 / 45%);
 }
 
 .greeting {
   text-align: center;
 }
 
-.welcome {
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -0.3px;
-  color: #0f172a;
+.cardBrand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--ss-ink);
 }
 
-.welcomeAccent {
-  color: #2563eb;
+.cardBrandText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.1;
+}
+
+.brandName {
+  font-size: clamp(26px, 2.2vw, 32px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
 .welcomeSub {
-  margin-top: 6px;
-  font-size: 12.5px;
-  color: #64748b;
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #334155;
 }
+
+.welcomeSub strong {
+  font-weight: 700;
+  color: var(--ss-indigo);
+}
+
+.sparkRule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--ss-indigo);
+}
+
+.sparkRule::before,
+.sparkRule::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(129 140 248 / 55%));
+}
+
+.sparkRule::after {
+  transform: scaleX(-1);
+}
+
+/* ======================= Form ======================= */
 
 .form {
   display: flex;
@@ -81,82 +414,137 @@
 
 .inputIcon {
   position: absolute;
-  left: 15px;
+  z-index: 1;
+  left: 20px;
   display: flex;
-  color: #475569;
+  color: #334155;
   pointer-events: none;
+  transition: color 0.25s;
+}
+
+.inputWrapper:focus-within .inputIcon {
+  color: var(--ss-indigo);
 }
 
 .input {
   width: 100%;
-  padding: 13px 16px 13px 44px;
-  border: 1px solid rgba(203, 213, 225, 0.8);
-  border-radius: 14px;
-  font-size: 13.5px;
+  height: 52px;
+  padding: 0 20px 0 52px;
+  border: 1.5px solid rgb(165 172 214 / 60%);
+  border-radius: 999px;
+  font-size: 15px;
   font-family: inherit;
-  background: rgba(255, 255, 255, 0.9);
-  color: #0f172a;
+  background: rgb(255 255 255 / 78%);
+  color: var(--ss-text);
   transition:
     border-color 0.25s,
-    box-shadow 0.25s;
+    box-shadow 0.25s,
+    background 0.25s,
+    transform 0.25s;
 }
 
 .input::placeholder {
-  color: #94a3b8;
+  color: #7a85a8;
+}
+
+.input:hover {
+  border-color: rgb(99 102 241 / 55%);
 }
 
 .input:focus {
   outline: none;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+  background: #fff;
+  border-color: var(--ss-indigo);
+  box-shadow:
+    0 0 0 4px rgb(99 102 241 / 18%),
+    0 8px 22px rgb(79 70 229 / 14%);
+  transform: translateY(-1px);
+}
+
+.input:-webkit-autofill,
+.input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 60px #fff inset;
+  -webkit-text-fill-color: var(--ss-text);
+  caret-color: var(--ss-text);
+  border-radius: 999px;
+}
+
+.input[aria-invalid="true"] {
+  border-color: #ef4444;
 }
 
 .inputPassword {
-  padding-right: 46px;
+  padding-right: 54px;
 }
 
 .togglePassword {
   position: absolute;
-  right: 12px;
+  right: 14px;
   display: flex;
-  padding: 6px;
-  color: #475569;
-  border-radius: 8px;
-  transition: color 0.2s;
+  padding: 7px;
+  color: #334155;
+  border-radius: 50%;
+  transition:
+    color 0.2s,
+    background 0.2s;
 }
 
 .togglePassword:hover {
-  color: #2563eb;
+  color: var(--ss-indigo);
+  background: rgb(99 102 241 / 10%);
+}
+
+.togglePassword:focus-visible,
+.link:focus-visible,
+.loginBtn:focus-visible {
+  outline: 3px solid rgb(99 102 241 / 55%);
+  outline-offset: 2px;
 }
 
 .error {
-  margin-top: 5px;
-  font-size: 12px;
+  margin: 6px 0 0 20px;
+  font-size: 12.5px;
   color: #dc2626;
 }
 
 .loginBtn {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  margin-top: 8px;
-  padding: 13px;
+  gap: 10px;
+  height: 52px;
+  margin-top: 6px;
   border-radius: 999px;
-  font-size: 15px;
+  overflow: hidden;
+  font-size: 16px;
   font-weight: 600;
   font-family: inherit;
   color: #fff;
-  background: linear-gradient(90deg, #ff9a44, #fc6076);
-  box-shadow: 0 10px 26px rgba(252, 96, 118, 0.4);
+  background: linear-gradient(90deg, #7c3aed, #4f46e5 45%, #0ea5e9);
+  background-size: 140% 100%;
+  animation: ctaGlow 3.6s ease-in-out infinite;
   transition:
     transform 0.2s,
-    box-shadow 0.2s;
+    background-position 0.4s;
+}
+
+.loginBtn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 28%) 50%, transparent 65%);
+  transform: translateX(-120%);
+  transition: transform 0.7s;
 }
 
 .loginBtn:hover:not(:disabled) {
-  transform: scale(1.02);
-  box-shadow: 0 14px 32px rgba(252, 96, 118, 0.5);
+  transform: translateY(-2px);
+  background-position: 100% 0;
+}
+
+.loginBtn:hover:not(:disabled)::after {
+  transform: translateX(120%);
 }
 
 .loginBtn:active:not(:disabled) {
@@ -177,13 +565,15 @@
 }
 
 .spinner {
-  width: 16px;
-  height: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.45);
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgb(255 255 255 / 45%);
   border-top-color: #fff;
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
 }
+
+/* ======================= Alternatives ======================= */
 
 .alt {
   display: flex;
@@ -194,10 +584,10 @@
 .divider {
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 11px;
+  gap: 14px;
+  font-size: 12px;
   font-weight: 700;
-  color: #94a3b8;
+  color: #334155;
 }
 
 .divider::before,
@@ -205,7 +595,7 @@
   content: "";
   flex: 1;
   height: 1px;
-  background: rgba(148, 163, 184, 0.35);
+  background: rgb(100 116 139 / 30%);
 }
 
 .socialWrap {
@@ -218,22 +608,25 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  padding: 11px;
+  height: 54px;
   border-radius: 999px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid rgb(203 213 225 / 90%);
   background: #fff;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
   font-family: inherit;
-  color: #334155;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
-  transition: background 0.2s;
+  color: #1e293b;
+  box-shadow: 0 4px 14px rgb(30 27 75 / 8%);
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
 }
 
 .socialWrap:hover .socialBtn {
-  background: #f8fafc;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgb(30 27 75 / 14%);
 }
 
 /* The real Google button sits invisibly over the styled one so clicks still work. */
@@ -249,357 +642,229 @@
 
 .footer {
   text-align: center;
-  font-size: 12px;
-  color: #64748b;
+  font-size: 13.5px;
+  color: #1e293b;
 }
 
 .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-weight: 600;
-  color: #2563eb;
+  color: var(--ss-violet);
 }
 
 .link:hover {
   text-decoration: underline;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .logoIcon {
-    animation: none;
-  }
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
-/* ======== Shared auth shell: the background, headline and glass card used by Login and Register ======== */
-
-@keyframes fadeUp {
-  from {
-    opacity: 0;
-    transform: translateY(24px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes pulseGlow {
-  0%,
-  100% {
-    box-shadow:
-      0 0 45px rgba(79, 70, 229, 0.45),
-      0 24px 70px rgba(8, 6, 50, 0.5),
-      inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  }
-  50% {
-    box-shadow:
-      0 0 70px rgba(99, 102, 241, 0.72),
-      0 24px 70px rgba(8, 6, 50, 0.5),
-      inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  }
-}
-
-/* Glass card (tall, like the reference). Remounting it on a route change replays the fade-in. */
-.card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  width: 100%;
-  height: 91vh;
-  min-height: 620px;
-  max-height: 900px;
-  padding: clamp(26px, 5vh, 46px) clamp(24px, 2.4vw, 36px) clamp(20px, 3.4vh, 30px);
-  border-radius: 28px;
-  background: rgba(238, 242, 255, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  animation:
-    fadeUp 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both,
-    pulseGlow 4.5s ease-in-out 0.8s infinite;
-
-  /* Light-theme tokens read by the shared Input / Select / DatePicker components. */
-  --bg-surface: #ffffff;
-  --border-default: #cbd5e1;
-  --border-strong: #94a3b8;
-  --text-primary: #0f172a; /* typed text and values: near black */
-  --text-secondary: #1e293b; /* field labels */
-  --text-tertiary: #64748b; /* placeholders and icons: still readable */
-  --bg-muted: #e8e6f4;
-  --bg-hover: #ece8f7;
-  --bg-active: rgba(243, 30, 70, 0.08);
-  --radius-md: 10px;
-  --primary-50: #fef2f2;
-  --primary-100: #fee2e2;
-  --primary-400: #fb8072;
-  --primary-500: #fb4d3d;
-  --primary-600: #f31e46;
-  --primary-700: #dc2626;
-}
-
-@media (max-width: 1024px) {
-  .card {
-    max-width: 480px;
+/* Desktop login: the card is only as tall as its content, so there are no big empty gaps.
+   The Register card (contentWide) keeps its full height. */
+@media (min-width: 901px) {
+  .content:not(.contentWide) .card {
     height: auto;
     min-height: 0;
-    gap: 22px;
+    justify-content: flex-start;
+    gap: clamp(14px, 2.4vh, 24px);
   }
 }
 
-@media (max-width: 560px) {
-  .card {
-    padding: 28px 22px 24px;
-    border-radius: 24px;
+/* ======================= Responsive ======================= */
+
+/* Tablet and below: one column. Headline, a smaller scene, then the card. */
+@media (max-width: 900px) {
+  .page {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    padding: 28px 16px 56px;
   }
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .card {
-    animation: none;
+  .backdrop {
+    background:
+      radial-gradient(90vw 40vh at 50% 62%, rgb(79 70 229 / 45%), transparent 70%),
+      linear-gradient(180deg, #2a2287 0%, #171b69 45%, #0b0f4a 100%);
   }
-}
 
-@keyframes fadeInRight {
-  from {
-    opacity: 0;
-    transform: translateX(28px);
+  .backdrop::before {
+    inset: 0;
   }
-  to {
-    opacity: 1;
-    transform: translateX(0);
+
+  .backdrop::after {
+    left: 0;
   }
-}
 
-@keyframes gradientShift {
-  0% {
-    background-position: 0% 50%;
-  }
-  100% {
-    background-position: 100% 50%;
-  }
-}
-
-@keyframes heroIn {
-  from {
-    opacity: 0;
-    filter: brightness(0.5);
-  }
-  to {
-    opacity: 1;
-    filter: brightness(1);
-  }
-}
-
-/* gentle 1.0 -> 1.05 push-in with a slight pan so the scene feels alive */
-@keyframes slowKenBurns {
-  from {
-    transform: scale(1) translate3d(0, 0, 0);
-  }
-  to {
-    transform: scale(1.05) translate3d(-1.2%, -0.8%, 0);
-  }
-}
-
-/* ---- Page ---- */
-.page {
-  --px: 0;
-  --py: 0;
-  position: relative;
-  width: 100%;
-  min-height: 100vh;
-  overflow-x: hidden;
-  color: #fff;
-  /* shows while the scene loads, or when WebGL is unavailable */
-  background: linear-gradient(180deg, #2a1456 0%, #6a2f8f 55%, #c4577a 100%);
-}
-
-/* ---- Backdrop: the photo in its original colours, with a soft scrim for legibility ---- */
-.backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-  isolation: isolate;
-}
-
-/* Only the boy-free left third of the photo, stretched and blurred, so no silhouette shows through. */
-.backdropBlur {
-  position: absolute;
-  inset: -6%;
-  background: url("/candidate/login.webp") 0% 50% / 330% 100% no-repeat;
-  filter: blur(34px) brightness(0.9);
-}
-
-/*
- * The sharp photo is sized from the viewport height and placed to match the reference frame:
- * the boy (49% across the image, head 17% down) stands 72% across the screen with his head ~31%
- * down and feet ~93% down. 114.8vh tall * (1376/768) = 205.7vh wide; he sits 0.494 * 205.7vh =
- * 101.6vh from its left edge. Other layers (ring, cards) are positioned relative to that 72vw.
- * The mirrored copy hangs off the photo's left edge, so the area left of the card is real skyline.
- */
-.heroWrap {
-  position: absolute;
-  top: 11.5vh;
-  height: 114.8vh;
-  left: calc(72vw - 101.6vh);
-  transform-origin: 62% 62%;
-  translate: calc(var(--px) * -10px) calc(var(--py) * -5px);
-  transition: translate 0.3s ease-out;
-  animation:
-    heroIn 1.4s ease both,
-    slowKenBurns 20s ease-in-out 1.4s infinite alternate;
-  user-select: none;
-}
-
-/* The top fade is applied per image: a mask on the wrapper would clip the mirrored copy
-   hanging outside its box. */
-.hero,
-.heroMirror {
-  height: 100%;
-  width: auto;
-  max-width: none;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 24%);
-  mask-image: linear-gradient(180deg, transparent 0, #000 24%);
-}
-
-.hero {
-  display: block;
-}
-
-.heroMirror {
-  position: absolute;
-  top: 0;
-  right: calc(100% - 1px); /* 1px overlap hides the hairline seam where the two copies meet */
-  transform: scaleX(-1);
-}
-
-/* Gentle violet shade on the left so the white copy stays readable; the photo keeps its colours. */
-.scrim {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(
-      90deg,
-      rgba(20, 10, 60, 0.45) 0%,
-      rgba(32, 14, 84, 0.3) 34%,
-      rgba(32, 14, 84, 0.12) 56%,
-      transparent 74%
-    ),
-    linear-gradient(180deg, rgba(20, 10, 60, 0.4) 0%, transparent 40%);
-}
-
-/* ---- Layout ---- */
-.content {
-  --card-w: clamp(340px, 29vw, 420px);
-  position: relative;
-  z-index: 3;
-  display: grid;
-  grid-template-columns: var(--card-w) 1fr;
-  align-items: center;
-  column-gap: clamp(24px, 4vw, 72px);
-  min-height: 100vh;
-  /* left padding pushes the card to the right, away from the screen edge */
-  padding: 0 clamp(16px, 2vw, 40px) 0 calc(clamp(16px, 2vw, 40px) + 13vw);
-}
-
-/* the Register form is wider (two-column rows) */
-.contentWide {
-  --card-w: clamp(380px, 33vw, 500px);
-}
-
-.cardCol {
-  display: flex;
-  justify-content: flex-start;
-  align-items: center;
-}
-
-/* ---- Hero copy ---- */
-/* The copy sits at the top, centred over the boy (who stands 72vw across, a little right of 74vw). */
-.infoCol {
-  position: absolute;
-  top: 6vh;
-  width: min(36vw, 560px);
-  left: calc(74vw - min(18vw, 280px));
-  text-align: center;
-  animation: fadeInRight 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s both;
-}
-
-.headline {
-  display: block;
-  font-size: clamp(1.9rem, 3.2vw, 3.2rem);
-  font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  color: #fff;
-  text-shadow: 0 4px 30px rgba(10, 8, 60, 0.45);
-}
-
-.headlineAccent {
-  display: inline-block;
-  background: linear-gradient(90deg, #38bdf8, #818cf8, #a855f7, #38bdf8);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: gradientShift 5s linear infinite alternate;
-}
-
-.pitch {
-  margin: clamp(10px, 2vh, 18px) auto 0;
-  max-width: min(30vw, 440px);
-  font-size: clamp(13px, 1vw, 16px);
-  line-height: 1.65;
-  color: rgba(226, 232, 240, 0.92);
-  text-shadow: 0 2px 14px rgba(10, 6, 50, 0.8);
-}
-
-/* ---- Responsive ---- */
-@media (max-width: 1024px) {
   .content,
-  .contentWide {
-    grid-template-columns: 1fr;
-    justify-items: center;
-    row-gap: 36px;
-    padding: 32px 16px 56px;
-    align-content: center;
-  }
-
-  .cardCol {
-    width: 100%;
-    justify-content: center;
+  .rightCol {
+    display: contents;
   }
 
   .infoCol {
-    position: static;
-    width: auto;
-    text-align: center;
+    position: relative;
+    z-index: 3;
+    order: 1;
     max-width: 560px;
+    padding: 0;
+    text-align: center;
+    animation: none;
   }
+
   .headline {
-    font-size: clamp(2rem, 6vw, 3rem);
+    font-size: clamp(2rem, 6.4vw, 3.2rem);
   }
+
   .pitch {
-    max-width: 420px;
-    margin-left: auto;
     margin-right: auto;
+    margin-left: auto;
     font-size: 14px;
   }
 
-  .heroWrap {
-    left: calc(50vw - 101.6vh);
+  .sceneLayer {
+    position: relative;
+    inset: auto;
+    order: 2;
+    width: 100%;
+    max-width: 640px;
+    height: 340px;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .cardCol {
+    position: relative;
+    z-index: 3;
+    order: 3;
+    width: 100%;
+    max-width: 480px;
+    justify-content: center;
+    margin-top: 34px;
+  }
+
+  .card,
+  .contentWide .card {
+    height: auto;
+    min-height: 0;
+    gap: 20px;
   }
 }
 
-@media (max-width: 560px) {
+/* Phones: one screen, no page scroll. The card fills the space under the top bar and the robot's
+   head looks over its top-right corner. The Register card scrolls its own fields instead. */
+@media (max-width: 768px) {
+  .page {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    gap: 0;
+    padding: 0 16px 14px;
+    overflow: hidden;
+  }
+
+  .cardCol {
+    order: 1;
+    flex: 1;
+    min-height: 0;
+    margin-top: 112px;
+    align-items: stretch;
+  }
+
+  .card,
+  .contentWide .card {
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    gap: 6px;
+    padding: 38px 18px 14px;
+  }
+
   .infoCol {
     display: none;
   }
 }
 
+/* Short phones: tighten the login card so everything still fits on one screen. */
+@media (max-width: 768px) and (max-height: 760px) {
+  .welcome {
+    font-size: 26px;
+  }
+
+  .welcomeSub {
+    margin-top: 4px;
+    font-size: 13px;
+  }
+
+  .sparkRule {
+    margin-top: 8px;
+  }
+
+  .formGroup {
+    margin-bottom: 8px;
+  }
+
+  .input,
+  .socialBtn {
+    height: 46px;
+  }
+
+  .loginBtn {
+    height: 48px;
+  }
+
+  .alt {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 768px) and (max-height: 760px) {
+  .cardCol {
+    margin-top: 98px;
+  }
+
+  .peek {
+    top: -94px;
+    width: 136px;
+    height: 120px;
+  }
+}
+
+@media (max-width: 768px) and (max-height: 640px) {
+  .sparkRule {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .card {
+    border-radius: 28px;
+  }
+
+  .peek {
+    right: 22px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .card,
   .infoCol,
-  .heroWrap,
-  .headlineAccent {
-    animation: none;
+  .headlineAccent,
+  .loginBtn,
+  .input,
+  .loginBtn,
+  .loginBtn::after,
+  .socialBtn {
     transition: none;
   }
 }

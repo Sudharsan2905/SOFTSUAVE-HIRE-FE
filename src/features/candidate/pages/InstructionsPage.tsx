@@ -1,4 +1,6 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { AccessRequestScreen } from "@/features/candidate/components/AccessRequestScreen";
+import type { AccessRequestState } from "@/features/candidate/types";
 import { useParams, useNavigate } from "react-router-dom";
 import styles from "./InstructionsPage.module.css";
 import { Button } from "@/components/ui/Button";
@@ -425,8 +427,8 @@ function LaunchCard({
             background: "rgba(239, 68, 68, 0.12)",
           }}
         >
-          <span aria-hidden="true" style={{ fontSize: 20, lineHeight: 1.2 }}>
-            🖥️
+          <span aria-hidden="true" style={{ display: "flex", color: "#ef4444" }}>
+            <IconMonitor size={22} />
           </span>
           <div>
             <p style={{ margin: 0, fontWeight: 700, fontSize: 14, color: "#ef4444" }}>
@@ -434,8 +436,8 @@ function LaunchCard({
             </p>
             <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--text-secondary)" }}>
               Only one screen is allowed during the assessment. Disconnect or disable all extra
-              displays (Win + P → &quot;PC screen only&quot;) and this page will unlock
-              automatically.
+              displays (press Win + P and choose &quot;PC screen only&quot;) and this page will
+              unlock automatically.
             </p>
           </div>
         </div>
@@ -500,6 +502,7 @@ export default function InstructionsPage() {
   const [showScreenInstructionModal, setShowScreenInstructionModal] = useState(false);
   const [networkStatus, setNetworkStatus] = useState<NetworkCheckStatus>("checking");
   const startingRef = useRef(false);
+  const [accessRequest, setAccessRequest] = useState<AccessRequestState | null>(null);
   const [multiMonitor, setMultiMonitor] = useState(false);
 
   // Live check: Start stays disabled while more than one display is connected.
@@ -509,22 +512,31 @@ export default function InstructionsPage() {
     onBlockChange: setMultiMonitor,
   });
 
-  useEffect(() => {
-    const load = async () => {
-      setIsLoading(true);
-      try {
-        const { data } = await api.get(API_ENDPOINTS.CANDIDATE.ASSESSMENT(shareLink!));
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const { data } = await api.get(API_ENDPOINTS.CANDIDATE.ASSESSMENT(shareLink!));
+      // 202 + access_request: an administrator must approve this assessment first. The
+      // server returns NO assessment details in that case.
+      if (data?.data?.access_request) {
+        setAssessment(null);
+        setAccessRequest(data.data.access_request as AccessRequestState);
+      } else {
+        setAccessRequest(null);
         setAssessment(data?.data || null);
-        setNetworkStatus("connected");
-      } catch {
-        toast.error("Assessment not found");
-        setNetworkStatus(navigator.onLine ? "unstable" : "disconnected");
-      } finally {
-        setIsLoading(false);
       }
-    };
-    void load();
+      setNetworkStatus("connected");
+    } catch {
+      toast.error("Assessment not found");
+      setNetworkStatus(navigator.onLine ? "unstable" : "disconnected");
+    } finally {
+      setIsLoading(false);
+    }
   }, [shareLink]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   useEffect(() => {
     const handleConnectivityChange = () => {
@@ -636,6 +648,12 @@ export default function InstructionsPage() {
     setStarting(true);
     try {
       const { data } = await api.post(API_ENDPOINTS.CANDIDATE.ASSESSMENT_START(shareLink!));
+      if (data.data?.access_request) {
+        // Approval lapsed or is needed after all: show the waiting screen instead.
+        setAssessment(null);
+        setAccessRequest(data.data.access_request as AccessRequestState);
+        return;
+      }
       const submissionId = data.data?.id;
       const canSaveSession = shareLink && submissionId;
       if (canSaveSession) saveSubmissionId(shareLink, submissionId);
@@ -661,6 +679,17 @@ export default function InstructionsPage() {
       >
         <Spinner size="lg" />
       </div>
+    );
+  }
+
+  if (accessRequest) {
+    return (
+      <AccessRequestScreen
+        shareLink={shareLink!}
+        initial={accessRequest}
+        onApproved={() => void load()}
+        onRequestAgain={() => void load()}
+      />
     );
   }
 

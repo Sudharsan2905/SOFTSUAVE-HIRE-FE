@@ -315,6 +315,8 @@ export interface CandidateSubmissionDetail {
   available_versions: VersionSummary[];
   rounds: RoundResult[];
   malpractice_events: MalpracticeEvent[];
+  /** Always empty in the main payload — pages load via the screenshots endpoint. */
   screenshots: Screenshot[];
+  screenshot_count?: number;
   monitoring_details?: MonitoringDetails;
 }

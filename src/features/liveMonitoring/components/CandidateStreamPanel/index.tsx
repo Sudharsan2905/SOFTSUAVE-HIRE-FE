@@ -4,7 +4,7 @@ import { RemoteTrack, Track } from "livekit-client";
 
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
-import { IconMaximize, IconMinimize } from "@/assets/icons";
+import { IconMaximize, IconMinimize, IconClose } from "@/assets/icons";
 
 import styles from "./CandidateStreamPanel.module.css";
 
@@ -129,7 +129,7 @@ export function CandidateStreamPanel({
           <span className={styles.elapsed}>{elapsedMins}m elapsed</span>
         </div>
         <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Close">
-          ✕
+          <IconClose size={16} />
         </button>
       </div>
 

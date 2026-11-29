@@ -363,9 +363,7 @@ describe("CandidateDetailsTabs", () => {
         })
       );
       fireEvent.mouseEnter(screen.getByText("Screenshot Monitoring - On"));
-      expect(await screen.findByRole("tooltip")).toHaveTextContent(
-        "Time Interval - every 45s"
-      );
+      expect(await screen.findByRole("tooltip")).toHaveTextContent("Time Interval - every 45s");
     });
 
     it("shows the count on hover when screenshot monitoring is on (count mode)", async () => {
@@ -386,9 +384,7 @@ describe("CandidateDetailsTabs", () => {
         })
       );
       fireEvent.mouseEnter(screen.getByText("Screenshot Monitoring - On"));
-      expect(await screen.findByRole("tooltip")).toHaveTextContent(
-        "Count - 5 screenshots"
-      );
+      expect(await screen.findByRole("tooltip")).toHaveTextContent("Count - 5 screenshots");
     });
 
     it("hides the start/end time row when either value is missing", () => {
@@ -830,61 +826,87 @@ describe("CandidateDetailsTabs", () => {
   // ── Screenshots tab ─────────────────────────────────────────────────────
 
   describe("Screenshots tab", () => {
+    const mockGet = api.get as ReturnType<typeof vi.fn>;
+    type Shot = { url: string; round: number; taken_at: string };
+    const shot = (n: number, round = 1): Shot => ({
+      url: `http://example.com/shot${n}.jpg`,
+      round,
+      taken_at: "2024-06-01T10:05:00Z",
+    });
+    const pageOf = (screenshots: Shot[], has_more = false) => ({
+      data: { data: { screenshots, has_more, total: screenshots.length } },
+    });
+
     function goToScreenshotsTab() {
       fireEvent.click(screen.getByRole("tab", { name: /screenshots/i }));
     }
-
-    it("shows empty placeholder when no screenshots", () => {
-      renderComponent(makeSubmissionDetail({ screenshots: [] }));
+    function renderWithShots(count: number) {
+      renderComponent(makeSubmissionDetail({ screenshots: [], screenshot_count: count }));
       goToScreenshotsTab();
+    }
+
+    beforeEach(() => mockGet.mockReset());
+
+    it("shows empty placeholder when no screenshots and does not call the API", () => {
+      renderWithShots(0);
       expect(screen.getByText(/no screenshots captured/i)).toBeInTheDocument();
+      expect(mockGet).not.toHaveBeenCalled();
     });
 
-    it("renders screenshot images", () => {
-      const data = makeSubmissionDetail({
-        screenshots: [
-          { url: "http://example.com/shot1.jpg", round: 1, taken_at: "2024-06-01T10:05:00Z" },
-        ],
-      });
-      renderComponent(data);
-      goToScreenshotsTab();
-      expect(screen.getByAltText("Screenshot from Round 1")).toBeInTheDocument();
+    it("does not fetch screenshots until the tab is opened", () => {
+      renderComponent(makeSubmissionDetail({ screenshots: [], screenshot_count: 5 }));
+      expect(mockGet).not.toHaveBeenCalled();
     });
 
-    it("renders round caption for each screenshot", () => {
-      const data = makeSubmissionDetail({
-        screenshots: [
-          { url: "http://example.com/shot1.jpg", round: 2, taken_at: "2024-06-01T10:05:00Z" },
-        ],
+    it("fetches the first page lazily when the tab opens", async () => {
+      mockGet.mockResolvedValue(pageOf([shot(1)]));
+      renderWithShots(1);
+      expect(await screen.findByAltText("Screenshot from Round 1")).toBeInTheDocument();
+      expect(mockGet).toHaveBeenCalledWith(expect.stringContaining("/submission/screenshots"), {
+        params: { version: "current", page: 1, page_size: 24 },
       });
-      renderComponent(data);
-      goToScreenshotsTab();
-      expect(screen.getByText("Round 2")).toBeInTheDocument();
+    });
+
+    it("renders round caption for each screenshot", async () => {
+      mockGet.mockResolvedValue(pageOf([shot(1, 2)]));
+      renderWithShots(1);
+      expect(await screen.findByText("Round 2")).toBeInTheDocument();
     });
 
     it("opens preview modal when screenshot is clicked", async () => {
-      const data = makeSubmissionDetail({
-        screenshots: [
-          { url: "http://example.com/shot1.jpg", round: 1, taken_at: "2024-06-01T10:05:00Z" },
-        ],
-      });
-      renderComponent(data);
-      goToScreenshotsTab();
-      fireEvent.click(screen.getByAltText("Screenshot from Round 1").closest("button")!);
+      mockGet.mockResolvedValue(pageOf([shot(1)]));
+      renderWithShots(1);
+      fireEvent.click((await screen.findByAltText("Screenshot from Round 1")).closest("button")!);
       await waitFor(() => expect(screen.getAllByRole("dialog").length).toBeGreaterThan(0));
     });
 
-    it("renders multiple screenshots", () => {
-      const data = makeSubmissionDetail({
-        screenshots: [
-          { url: "http://example.com/shot1.jpg", round: 1, taken_at: "2024-06-01T10:05:00Z" },
-          { url: "http://example.com/shot2.jpg", round: 1, taken_at: "2024-06-01T10:10:00Z" },
-          { url: "http://example.com/shot3.jpg", round: 2, taken_at: "2024-06-01T10:15:00Z" },
-        ],
+    it("renders multiple screenshots", async () => {
+      mockGet.mockResolvedValue(pageOf([shot(1), shot(2), shot(3, 2)]));
+      renderWithShots(3);
+      await waitFor(() => expect(screen.getAllByRole("figure").length).toBe(3));
+    });
+
+    it("Load more appends the next page", async () => {
+      mockGet
+        .mockResolvedValueOnce(pageOf([shot(1)], true))
+        .mockResolvedValueOnce(pageOf([shot(2)], false));
+      renderWithShots(2);
+      await waitFor(() => expect(screen.getAllByRole("figure").length).toBe(1));
+
+      fireEvent.click(screen.getByRole("button", { name: /load more/i }));
+
+      await waitFor(() => expect(screen.getAllByRole("figure").length).toBe(2));
+      expect(mockGet).toHaveBeenLastCalledWith(expect.any(String), {
+        params: { version: "current", page: 2, page_size: 24 },
       });
-      renderComponent(data);
-      goToScreenshotsTab();
-      expect(screen.getAllByRole("figure").length).toBe(3);
+      expect(screen.queryByRole("button", { name: /load more/i })).not.toBeInTheDocument();
+    });
+
+    it("shows a retry button when loading fails", async () => {
+      mockGet.mockRejectedValueOnce(new Error("boom")).mockResolvedValueOnce(pageOf([shot(1)]));
+      renderWithShots(1);
+      fireEvent.click(await screen.findByRole("button", { name: /retry/i }));
+      expect(await screen.findByAltText("Screenshot from Round 1")).toBeInTheDocument();
     });
   });
 });
