@@ -330,6 +330,7 @@ export default function UsersPage() {
             onChange={(v) => setForm((p) => ({ ...p, role: v as UserRole }))}
             options={[
               { value: UserRole.ADMIN, label: "Admin" },
+              { value: UserRole.INTERVIEWER, label: "Interviewer" },
               { value: UserRole.SUPER_ADMIN, label: "Super Admin" },
             ]}
             showRequired

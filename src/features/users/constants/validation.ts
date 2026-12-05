@@ -14,7 +14,7 @@ export const createUserSchema = z.object({
       FIELD_LIMITS.PASSWORD_MIN,
       `Password must be at least ${FIELD_LIMITS.PASSWORD_MIN} characters`
     ),
-  role: z.enum([UserRole.ADMIN, UserRole.CANDIDATE, UserRole.SUPER_ADMIN]),
+  role: z.enum([UserRole.ADMIN, UserRole.INTERVIEWER, UserRole.CANDIDATE, UserRole.SUPER_ADMIN]),
 });
 
 export type CreateUserSchema = z.infer<typeof createUserSchema>;

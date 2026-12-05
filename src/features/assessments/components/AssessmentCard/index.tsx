@@ -11,6 +11,7 @@ import {
   IconChevronRight,
   IconShield,
   IconMonitor,
+  IconUserCheck,
 } from "@/assets/icons";
 import { Assessment } from "@/types";
 import { formatDate } from "@/utils/helpers";
@@ -66,6 +67,9 @@ interface Props {
   onEdit: (a: Assessment) => void;
   onClone: (a: Assessment) => void;
   onDelete: (a: Assessment) => void;
+  /** Admins manage assessments; interviewers get a view-only card. */
+  canManage?: boolean;
+  onAssign?: (a: Assessment) => void;
 }
 
 // ─── Card ─────────────────────────────────────────────────────────────────────
@@ -77,6 +81,8 @@ export function AssessmentCard({
   onEdit,
   onClone,
   onDelete,
+  canManage = true,
+  onAssign,
 }: Readonly<Props>) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -160,56 +166,58 @@ export function AssessmentCard({
           </span>
         </div>
 
-        <div className={styles.menuWrap} ref={menuRef}>
-          <button
-            className={[styles.menuTrigger, menuOpen ? styles.menuTriggerOpen : ""]
-              .filter(Boolean)
-              .join(" ")}
-            onClick={(e) => {
-              e.preventDefault();
-              setMenuOpen((o) => !o);
-            }}
-            aria-label="Assessment actions"
-          >
-            <IconDots size={16} />
-          </button>
+        {canManage && (
+          <div className={styles.menuWrap} ref={menuRef}>
+            <button
+              className={[styles.menuTrigger, menuOpen ? styles.menuTriggerOpen : ""]
+                .filter(Boolean)
+                .join(" ")}
+              onClick={(e) => {
+                e.preventDefault();
+                setMenuOpen((o) => !o);
+              }}
+              aria-label="Assessment actions"
+            >
+              <IconDots size={16} />
+            </button>
 
-          {menuOpen && (
-            <div className={styles.dropdown} role="menu">
-              <button
-                className={styles.menuItem}
-                onClick={(e) => {
-                  e.preventDefault();
-                  setMenuOpen(false);
-                  onEdit(a);
-                }}
-              >
-                <IconEdit size={14} /> Edit
-              </button>
-              <button
-                className={styles.menuItem}
-                onClick={(e) => {
-                  e.preventDefault();
-                  setMenuOpen(false);
-                  onClone(a);
-                }}
-              >
-                <IconClone size={14} /> Clone
-              </button>
-              <div className={styles.menuDivider} />
-              <button
-                className={`${styles.menuItem} ${styles.menuItemDanger}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  setMenuOpen(false);
-                  onDelete(a);
-                }}
-              >
-                <IconDelete size={14} /> Delete
-              </button>
-            </div>
-          )}
-        </div>
+            {menuOpen && (
+              <div className={styles.dropdown} role="menu">
+                <button
+                  className={styles.menuItem}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setMenuOpen(false);
+                    onEdit(a);
+                  }}
+                >
+                  <IconEdit size={14} /> Edit
+                </button>
+                <button
+                  className={styles.menuItem}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setMenuOpen(false);
+                    onClone(a);
+                  }}
+                >
+                  <IconClone size={14} /> Clone
+                </button>
+                <div className={styles.menuDivider} />
+                <button
+                  className={`${styles.menuItem} ${styles.menuItemDanger}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setMenuOpen(false);
+                    onDelete(a);
+                  }}
+                >
+                  <IconDelete size={14} /> Delete
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ── Body: avatar + title ── */}
@@ -246,6 +254,11 @@ export function AssessmentCard({
         <span className={styles.date}>
           <IconCalendar size={12} /> {formatDate(a.created_at)}
         </span>
+        {canManage && onAssign && (
+          <button type="button" className={styles.assignBtn} onClick={() => onAssign(a)}>
+            <IconUserCheck size={13} /> Assign
+          </button>
+        )}
         <Link to={ROUTES.ADMIN.assessmentDetail(workspaceId, a.id)} className={styles.viewBtn}>
           View Details <IconChevronRight size={12} />
         </Link>

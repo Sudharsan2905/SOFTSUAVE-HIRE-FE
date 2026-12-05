@@ -46,6 +46,7 @@ export function Sidebar() {
   const user = useAppSelector((s) => s.auth.user);
   const { activeWorkspace } = useAppSelector((s) => s.workspace);
   const isSuperAdmin = user?.role === UserRole.SUPER_ADMIN;
+  const isInterviewer = user?.role === UserRole.INTERVIEWER;
   const pendingRequests = usePendingAccessRequestCount(activeWorkspace?.id);
 
   const [collapsed, setCollapsed] = useState(
@@ -107,77 +108,87 @@ export function Sidebar() {
                 {!collapsed && <span>Assessments</span>}
               </NavLink>
             </Tooltip>
-            <Tooltip content="Candidate Results" placement="right" disabled={!collapsed}>
-              <NavLink
-                to={ROUTES.ADMIN.scoreFilter(activeWorkspace.id)}
-                className={({ isActive }) => `${styles.navItem} ${isActive ? styles.active : ""}`}
-              >
-                <IconChartBar size={22} />
-                {!collapsed && <span>Candidate Results</span>}
-              </NavLink>
-            </Tooltip>
-            <Tooltip
-              content={
-                pendingRequests > 0
-                  ? `Access Requests (${pendingRequests} pending)`
-                  : "Access Requests"
-              }
-              placement="right"
-              disabled={!collapsed}
-            >
-              <NavLink
-                to={ROUTES.ADMIN.accessRequests(activeWorkspace.id)}
-                className={({ isActive }) => `${styles.navItem} ${isActive ? styles.active : ""}`}
-              >
-                <IconUserCheck size={20} />
-                {!collapsed && <span>Access Requests</span>}
-                {pendingRequests > 0 && (
-                  <span
-                    className={styles.navBadge}
-                    aria-label={`${pendingRequests} pending access requests`}
+            {!isInterviewer && (
+              <>
+                <Tooltip content="Candidate Results" placement="right" disabled={!collapsed}>
+                  <NavLink
+                    to={ROUTES.ADMIN.scoreFilter(activeWorkspace.id)}
+                    className={({ isActive }) =>
+                      `${styles.navItem} ${isActive ? styles.active : ""}`
+                    }
                   >
-                    {pendingRequests > 99 ? "99+" : pendingRequests}
-                  </span>
-                )}
-              </NavLink>
-            </Tooltip>
+                    <IconChartBar size={22} />
+                    {!collapsed && <span>Candidate Results</span>}
+                  </NavLink>
+                </Tooltip>
+                <Tooltip
+                  content={
+                    pendingRequests > 0
+                      ? `Access Requests (${pendingRequests} pending)`
+                      : "Access Requests"
+                  }
+                  placement="right"
+                  disabled={!collapsed}
+                >
+                  <NavLink
+                    to={ROUTES.ADMIN.accessRequests(activeWorkspace.id)}
+                    className={({ isActive }) =>
+                      `${styles.navItem} ${isActive ? styles.active : ""}`
+                    }
+                  >
+                    <IconUserCheck size={20} />
+                    {!collapsed && <span>Access Requests</span>}
+                    {pendingRequests > 0 && (
+                      <span
+                        className={styles.navBadge}
+                        aria-label={`${pendingRequests} pending access requests`}
+                      >
+                        {pendingRequests > 99 ? "99+" : pendingRequests}
+                      </span>
+                    )}
+                  </NavLink>
+                </Tooltip>
+              </>
+            )}
           </div>
         )}
 
-        <div className={styles.navSection}>
-          {!collapsed && <p className={styles.navSectionLabel}>Global</p>}
-          {adminNav.map((item) => (
-            <Tooltip key={item.to} content={item.label} placement="right" disabled={!collapsed}>
+        {!isInterviewer && (
+          <div className={styles.navSection}>
+            {!collapsed && <p className={styles.navSectionLabel}>Global</p>}
+            {adminNav.map((item) => (
+              <Tooltip key={item.to} content={item.label} placement="right" disabled={!collapsed}>
+                <NavLink
+                  to={item.to}
+                  className={({ isActive }) => `${styles.navItem} ${isActive ? styles.active : ""}`}
+                >
+                  {item.icon}
+                  {!collapsed && <span>{item.label}</span>}
+                </NavLink>
+              </Tooltip>
+            ))}
+            <Tooltip content="Candidates" placement="right" disabled={!collapsed}>
               <NavLink
-                to={item.to}
+                to={ROUTES.ADMIN.CANDIDATES}
                 className={({ isActive }) => `${styles.navItem} ${isActive ? styles.active : ""}`}
               >
-                {item.icon}
-                {!collapsed && <span>{item.label}</span>}
+                <IconUsers size={20} />
+                {!collapsed && <span>Candidates</span>}
               </NavLink>
             </Tooltip>
-          ))}
-          <Tooltip content="Candidates" placement="right" disabled={!collapsed}>
-            <NavLink
-              to={ROUTES.ADMIN.CANDIDATES}
-              className={({ isActive }) => `${styles.navItem} ${isActive ? styles.active : ""}`}
-            >
-              <IconUsers size={20} />
-              {!collapsed && <span>Candidates</span>}
-            </NavLink>
-          </Tooltip>
-          {isSuperAdmin && (
-            <Tooltip content="Administrators" placement="right" disabled={!collapsed}>
-              <NavLink
-                to={ROUTES.ADMIN.USERS}
-                className={({ isActive }) => `${styles.navItem} ${isActive ? styles.active : ""}`}
-              >
-                <IconUserSetting size={20} />
-                {!collapsed && <span>Administrators</span>}
-              </NavLink>
-            </Tooltip>
-          )}
-        </div>
+            {isSuperAdmin && (
+              <Tooltip content="Administrators" placement="right" disabled={!collapsed}>
+                <NavLink
+                  to={ROUTES.ADMIN.USERS}
+                  className={({ isActive }) => `${styles.navItem} ${isActive ? styles.active : ""}`}
+                >
+                  <IconUserSetting size={20} />
+                  {!collapsed && <span>Administrators</span>}
+                </NavLink>
+              </Tooltip>
+            )}
+          </div>
+        )}
       </nav>
     </aside>
   );

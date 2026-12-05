@@ -435,3 +435,25 @@
     gap: 10px;
   }
 }
+
+.assignBtn {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  margin-right: 12px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--primary-600);
+  background: transparent;
+  border: 1px solid var(--primary-600);
+  border-radius: var(--radius-md, 8px);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+.assignBtn:hover {
+  background: rgba(108, 99, 255, 0.09);
+}

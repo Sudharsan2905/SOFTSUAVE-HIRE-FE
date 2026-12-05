@@ -45,6 +45,14 @@ export const API_ENDPOINTS = {
       `${API_BASE_PATH}/workspaces/${workspaceId}/assessments/${assessmentId}/shares`,
     SHARE_BY_ID: (workspaceId: string, assessmentId: string, shareId: string) =>
       `${API_BASE_PATH}/workspaces/${workspaceId}/assessments/${assessmentId}/shares/${shareId}`,
+    SENT_INVITES: (workspaceId: string, id: string) =>
+      `${API_BASE_PATH}/workspaces/${workspaceId}/assessments/${id}/sent-invites`,
+    MAIL_SENDER: (workspaceId: string, id: string) =>
+      `${API_BASE_PATH}/workspaces/${workspaceId}/assessments/${id}/mail-sender`,
+    SEND_INVITE: (workspaceId: string, id: string) =>
+      `${API_BASE_PATH}/workspaces/${workspaceId}/assessments/${id}/send-invite`,
+    INTERVIEWERS: (workspaceId: string, id: string) =>
+      `${API_BASE_PATH}/workspaces/${workspaceId}/assessments/${id}/interviewers`,
     BATCHES: (workspaceId: string, id: string) =>
       `${API_BASE_PATH}/workspaces/${workspaceId}/assessments/${id}/batches`,
     SUBMISSIONS: (workspaceId: string, id: string) =>
