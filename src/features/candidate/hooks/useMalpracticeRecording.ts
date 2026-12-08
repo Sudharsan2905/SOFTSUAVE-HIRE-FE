@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
+import api from "@/utils/api";
 import { uploadDirectToS3 } from "@/utils/directUpload";
 import { API_ENDPOINTS } from "@/constants/api";
 import { LOCAL_STORAGE_KEYS } from "@/constants/storage";
@@ -171,15 +172,35 @@ export function useMalpracticeRecording({
       let lastErr: unknown;
       for (let attempt = 0; attempt < UPLOAD_ATTEMPTS; attempt += 1) {
         try {
-          await uploadDirectToS3(
-            blob,
-            API_ENDPOINTS.CANDIDATE.SUBMISSION_MALPRACTICE_MEDIA_UPLOAD_URL(
-              submissionId,
-              eventIndex
-            ),
-            API_ENDPOINTS.CANDIDATE.SUBMISSION_MALPRACTICE_MEDIA_CONFIRM(submissionId, eventIndex),
-            { kind }
-          );
+          try {
+            await uploadDirectToS3(
+              blob,
+              API_ENDPOINTS.CANDIDATE.SUBMISSION_MALPRACTICE_MEDIA_UPLOAD_URL(
+                submissionId,
+                eventIndex
+              ),
+              API_ENDPOINTS.CANDIDATE.SUBMISSION_MALPRACTICE_MEDIA_CONFIRM(
+                submissionId,
+                eventIndex
+              ),
+              { kind }
+            );
+          } catch {
+            // The direct browser-to-S3 PUT can be blocked (bucket CORS does not allow this
+            // origin, network filtering). Send the clip through the API instead so the
+            // evidence is not lost.
+            const fd = new FormData();
+            fd.append(
+              isVideo ? "video_chunk" : "audio_clip",
+              blob,
+              isVideo ? "clip.webm" : "audio.webm"
+            );
+            await api.post(
+              API_ENDPOINTS.CANDIDATE.SUBMISSION_MALPRACTICE_MEDIA(submissionId, eventIndex),
+              fd,
+              { headers: { "Content-Type": "multipart/form-data" } }
+            );
+          }
           return;
         } catch (err) {
           lastErr = err;
