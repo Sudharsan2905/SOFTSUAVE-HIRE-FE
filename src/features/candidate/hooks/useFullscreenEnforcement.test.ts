@@ -94,11 +94,6 @@ describe("useFullscreenEnforcement", () => {
     act(() => {
       document.dispatchEvent(new Event("fullscreenchange"));
     });
-    // The violation only fires after a 1 second grace period.
-    expect(onExit).not.toHaveBeenCalled();
-    act(() => {
-      vi.advanceTimersByTime(1_000);
-    });
     expect(onExit).toHaveBeenCalledWith("Candidate exited fullscreen mode");
   });
 

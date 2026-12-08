@@ -8,10 +8,7 @@ interface Ticket {
 
 /** Base64-encoded SHA-256 digest (the format S3's x-amz-checksum-sha256 expects). */
 export async function sha256Base64(blob: Blob): Promise<string> {
-  // Wrap in a Uint8Array: digest() accepts any typed array regardless of which JS realm
-  // (e.g. a jsdom test environment) created the underlying ArrayBuffer.
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
   let bin = "";
   new Uint8Array(digest).forEach((b) => {
     bin += String.fromCharCode(b);

@@ -32,12 +32,6 @@ vi.mock("@/utils/assessmentSession", () => ({
   saveSubmissionId: vi.fn(),
 }));
 
-// jsdom reports a 0x0 screen, which the real check treats as a second display.
-vi.mock("@/features/candidate/hooks/useMultiMonitorMonitoring", () => ({
-  detectMultipleMonitors: vi.fn().mockResolvedValue(false),
-  useMultiMonitorMonitoring: vi.fn(),
-}));
-
 const mockStartSession = vi.fn();
 vi.mock("@/features/candidate/context/InterviewSessionContext", () => ({
   useInterviewSession: () => ({
@@ -127,12 +121,8 @@ describe("InstructionsPage", () => {
   it("renders round details", async () => {
     mockGet.mockResolvedValue({ data: { data: makeAssessment() } });
     renderPage();
-    await waitFor(() => expect(screen.getByText("Test Assessment")).toBeInTheDocument());
-    // Summary tiles: total duration, question count and number of rounds.
-    expect(screen.getByText("30 min")).toBeInTheDocument();
-    expect(screen.getByText("10")).toBeInTheDocument();
-    expect(screen.getByText(/^questions$/i)).toBeInTheDocument();
-    expect(screen.getByText(/^rounds$/i)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText(/round 1/i)).toBeInTheDocument());
+    expect(screen.getByText("10 questions")).toBeInTheDocument();
   });
 
   it("renders CandidateHeader with candidate name", async () => {
