@@ -154,11 +154,10 @@ vi.mock("@/utils/helpers", () => ({
 }));
 
 // Icons — simple stubs
-vi.mock("@/assets/icons", async (importOriginal) => {
+vi.mock("@/assets/icons", () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const make = (name: string) => (props: any) => <span data-testid={`icon-${name}`} {...props} />;
   return {
-    ...(await importOriginal<typeof import("@/assets/icons")>()),
     IconCopy: make("copy"),
     IconCheck: make("check"),
     IconDelete: make("delete"),

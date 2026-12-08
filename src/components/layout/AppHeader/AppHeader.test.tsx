@@ -5,8 +5,7 @@ import { renderWithProviders } from "@/test/utils";
 import { makeAdminUser, makeAuthState, makeSuperAdminUser } from "@/test/mocks";
 
 vi.mock("@/assets/favicon.svg", () => ({ default: "/logo.svg" }));
-vi.mock("@/assets/icons", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/assets/icons")>()),
+vi.mock("@/assets/icons", () => ({
   IconBell: () => <svg data-testid="icon-bell" />,
   IconSun: () => <svg data-testid="icon-sun" />,
   IconMoon: () => <svg data-testid="icon-moon" />,

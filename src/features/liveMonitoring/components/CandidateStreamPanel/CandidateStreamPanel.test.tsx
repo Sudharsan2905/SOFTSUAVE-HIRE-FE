@@ -11,8 +11,7 @@ vi.mock("livekit-client", () => ({
 }));
 
 // ── Icon mocks ───────────────────────────────────────────────────────────────
-vi.mock("@/assets/icons", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/assets/icons")>()),
+vi.mock("@/assets/icons", () => ({
   IconMaximize: () => <svg data-testid="icon-maximize" />,
   IconMinimize: () => <svg data-testid="icon-minimize" />,
   IconClose: () => <svg data-testid="icon-close" />,
