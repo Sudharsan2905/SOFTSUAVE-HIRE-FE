@@ -35,7 +35,10 @@ export function AppHeader() {
 
   const fullName = user ? getFullName(user) : "";
   const initials = fullName ? getInitials(fullName) : "U";
-  const roleLabel = user?.role === UserRole.SUPER_ADMIN ? "Super Admin" : "Admin";
+  const isInterviewer = user?.role === UserRole.INTERVIEWER;
+  let roleLabel = "Admin";
+  if (user?.role === UserRole.SUPER_ADMIN) roleLabel = "Super Admin";
+  else if (isInterviewer) roleLabel = "Interviewer";
   const today = format(new Date(), "EEE, dd MMM yyyy");
 
   /* Popup states */
@@ -82,23 +85,25 @@ export function AppHeader() {
 
         {/* Right — actions */}
         <div className={styles.right}>
-          {/* Notification bell */}
-          <Tooltip content={notificationTooltip} placement="bottom">
-            <button
-              ref={bellRef}
-              className={styles.iconBtn}
-              onClick={() => setShowNotifications((p) => !p)}
-              aria-label={notificationAriaLabel}
-              aria-expanded={showNotifications}
-            >
-              <IconBell size={19} />
-              {unreadCount > 0 && (
-                <span className={styles.badge} aria-hidden="true">
-                  {unreadCount > 9 ? "9+" : unreadCount}
-                </span>
-              )}
-            </button>
-          </Tooltip>
+          {/* Notification bell (notification APIs are admin-only) */}
+          {!isInterviewer && (
+            <Tooltip content={notificationTooltip} placement="bottom">
+              <button
+                ref={bellRef}
+                className={styles.iconBtn}
+                onClick={() => setShowNotifications((p) => !p)}
+                aria-label={notificationAriaLabel}
+                aria-expanded={showNotifications}
+              >
+                <IconBell size={19} />
+                {unreadCount > 0 && (
+                  <span className={styles.badge} aria-hidden="true">
+                    {unreadCount > 9 ? "9+" : unreadCount}
+                  </span>
+                )}
+              </button>
+            </Tooltip>
+          )}
 
           {/* Theme toggle */}
           <Tooltip

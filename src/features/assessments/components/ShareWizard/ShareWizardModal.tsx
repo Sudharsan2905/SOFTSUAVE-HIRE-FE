@@ -37,6 +37,7 @@ import { RestrictionMode } from "@/constants/enums";
 import { MIN_SCREENSHOT_INTERVAL_SECONDS } from "../../constants/form";
 import { CandidateAccessRestriction } from "./CandidateAccessRestriction";
 import { useRestrictedEmails } from "./useRestrictedEmails";
+import { ComposeMailModal } from "./ComposeMailModal";
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
@@ -229,13 +230,9 @@ interface PermanentTabProps {
   workspaceId: string;
 }
 
-function PermanentTab({
-  shareLink,
-  assessmentName,
-  assessmentId,
-  workspaceId,
-}: Readonly<PermanentTabProps>) {
+function PermanentTab({ shareLink, assessmentId, workspaceId }: Readonly<PermanentTabProps>) {
   const [copied, setCopied] = useState(false);
+  const [composeOpen, setComposeOpen] = useState(false);
   const fullUrl = `${globalThis.location.origin}/assessment/${shareLink}`;
 
   const [restrictEnabled, setRestrictEnabled] = useState(false);
@@ -291,11 +288,6 @@ function PermanentTab({
   };
 
   const whatsappHref = `https://wa.me/?text=${encodeURIComponent(fullUrl)}`;
-  const emailSubject = encodeURIComponent(`Assessment Invitation: ${assessmentName}`);
-  const emailBody = encodeURIComponent(
-    `You have been invited to take an assessment.\n\nClick the link below to get started:\n${fullUrl}`
-  );
-  const emailHref = `mailto:?subject=${emailSubject}&body=${emailBody}`;
   const teamsHref = `https://teams.microsoft.com/share?href=${encodeURIComponent(fullUrl)}`;
   const slackHref = "https://slack.com/";
 
@@ -355,12 +347,16 @@ function PermanentTab({
           </span>
           <span className={styles.shareChipLabel}>WhatsApp</span>
         </a>
-        <a href={emailHref} className={clsx(styles.shareChip, styles.shareChipEmail)}>
+        <button
+          type="button"
+          className={clsx(styles.shareChip, styles.shareChipEmail)}
+          onClick={() => setComposeOpen(true)}
+        >
           <span className={styles.shareChipIcon}>
             <IconMail size={20} />
           </span>
           <span className={styles.shareChipLabel}>Email</span>
-        </a>
+        </button>
         <a href={teamsHref} target="_blank" rel="noopener noreferrer" className={styles.shareChip}>
           <span className={styles.shareChipIcon}>
             <IconMSTeams size={20} />
@@ -402,6 +398,14 @@ function PermanentTab({
           Save Restriction
         </Button>
       </div>
+
+      <ComposeMailModal
+        isOpen={composeOpen}
+        onClose={() => setComposeOpen(false)}
+        workspaceId={workspaceId}
+        assessmentId={assessmentId}
+        link={fullUrl}
+      />
     </div>
   );
 }

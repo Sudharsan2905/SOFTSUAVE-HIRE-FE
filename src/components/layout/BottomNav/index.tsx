@@ -26,7 +26,9 @@ export function BottomNav() {
 
   const assessmentsTo = activeWorkspace ? `/workspaces/${activeWorkspace.id}/assessments` : null;
 
-  const navItems: NavItem[] = [
+  const isInterviewer = user?.role === UserRole.INTERVIEWER;
+
+  const allNavItems: NavItem[] = [
     {
       key: "qbank",
       label: "Question Bank",
@@ -49,13 +51,15 @@ export function BottomNav() {
   ];
 
   if (isSuperAdmin) {
-    navItems.push({
+    allNavItems.push({
       key: "users",
       label: "Users",
       icon: <IconUsers size={22} />,
       to: ROUTES.ADMIN.USERS,
     });
   }
+
+  const navItems = isInterviewer ? allNavItems.filter((i) => i.key === "assessments") : allNavItems;
 
   /* Brief tap flash, then navigate */
   const handleTap = useCallback(

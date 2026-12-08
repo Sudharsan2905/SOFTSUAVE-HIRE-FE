@@ -91,10 +91,12 @@ async function snapshotVideoFrame(
 
 /** Applies the server's verdict to the store; returns true when the session was terminated. */
 function dispatchViolationResult(
-  data: { malpractice_count?: number; is_terminal?: boolean },
+  data: { malpractice_count?: number; is_terminal?: boolean; counted?: boolean },
   event: ViolationPayload,
   dispatch: ReturnType<typeof useAppDispatch>
 ): boolean {
+  // Video/noise violations are recorded for admins only: no warning, no strike, no exit.
+  if (data.counted === false) return false;
   if (data.malpractice_count !== undefined) {
     dispatch(setMalpracticeCount(data.malpractice_count));
   }

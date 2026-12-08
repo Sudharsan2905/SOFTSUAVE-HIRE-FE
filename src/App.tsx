@@ -24,6 +24,19 @@ const SuperAdminRoute = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>;
 };
 
+/** Default landing page after login: the Assessments tab of the active workspace. */
+const HomeRedirect = () => {
+  const activeWorkspace = useAppSelector((s) => s.workspace.activeWorkspace);
+  if (activeWorkspace) {
+    return <Navigate to={ROUTES.ADMIN.assessments(activeWorkspace.id)} replace />;
+  }
+  return (
+    <div style={{ display: "flex", justifyContent: "center", padding: 60 }}>
+      <Spinner size="lg" />
+    </div>
+  );
+};
+
 // Lazy-loaded admin pages
 const AdminLoginPage = lazy(() => import("@/features/auth/pages/AdminLoginPage"));
 const DashboardPage = lazy(() => import("@/features/dashboard/DashboardPage"));
@@ -99,10 +112,7 @@ export default function App() {
 
         {/* Admin protected routes */}
         <Route element={<AdminLayout />}>
-          <Route
-            path={ROUTES.ROOT}
-            element={<Navigate to={ROUTES.ADMIN.QUESTION_BANK} replace />}
-          />
+          <Route path={ROUTES.ROOT} element={<HomeRedirect />} />
           <Route path={ROUTES.ADMIN.DASHBOARD} element={<DashboardPage />} />
           <Route path={ROUTES.ADMIN.QUESTION_BANK} element={<CategoriesPage />} />
           <Route path={ROUTES.ADMIN.QUESTION_BANK_CATEGORY} element={<QuestionsPage />} />
@@ -129,7 +139,7 @@ export default function App() {
         </Route>
 
         {/* Fallback */}
-        <Route path="*" element={<Navigate to={ROUTES.ADMIN.QUESTION_BANK} replace />} />
+        <Route path="*" element={<Navigate to={ROUTES.ROOT} replace />} />
       </Routes>
     </Suspense>
   );
