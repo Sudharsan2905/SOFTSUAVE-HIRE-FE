@@ -65,31 +65,11 @@ describe("useMalpracticeCoordinator", () => {
     expect(typeof result.current.resetFirstWarnings).toBe("function");
   });
 
-  it("first occurrence of two-strike type dispatches UI warning only (no POST)", async () => {
+  it("posts a face_absence violation immediately (no free first warning)", async () => {
     const { result } = renderHook(() => useMalpracticeCoordinator(defaultOptions), {
       wrapper: makeWrapper(store),
     });
 
-    await act(async () => {
-      await result.current.flagViolation({ type: "face_absence" });
-    });
-
-    expect(mockPost).not.toHaveBeenCalled();
-    expect(mockPrepareCapture).not.toHaveBeenCalled();
-
-    const state = store.getState().proctoring;
-    expect(state.isWarningVisible).toBe(true);
-    expect(state.lastViolationType).toBe("face_absence");
-  });
-
-  it("second occurrence of two-strike type goes through full POST flow", async () => {
-    const { result } = renderHook(() => useMalpracticeCoordinator(defaultOptions), {
-      wrapper: makeWrapper(store),
-    });
-
-    await act(async () => {
-      await result.current.flagViolation({ type: "face_absence" });
-    });
     await act(async () => {
       await result.current.flagViolation({ type: "face_absence" });
     });
@@ -97,6 +77,21 @@ describe("useMalpracticeCoordinator", () => {
     expect(mockPost).toHaveBeenCalledOnce();
     expect(mockPrepareCapture).toHaveBeenCalledOnce();
     expect(mockCommitCapture).toHaveBeenCalled();
+  });
+
+  it("posts every repeated occurrence of the same type", async () => {
+    const { result } = renderHook(() => useMalpracticeCoordinator(defaultOptions), {
+      wrapper: makeWrapper(store),
+    });
+
+    await act(async () => {
+      await result.current.flagViolation({ type: "face_absence" });
+    });
+    await act(async () => {
+      await result.current.flagViolation({ type: "face_absence" });
+    });
+
+    expect(mockPost).toHaveBeenCalledTimes(2);
   });
 
   it("non-two-strike type goes directly to POST on first occurrence", async () => {
@@ -207,27 +202,24 @@ describe("useMalpracticeCoordinator", () => {
     expect(mockCommitCapture).not.toHaveBeenCalled();
   });
 
-  it("resetFirstWarnings clears two-strike state so next occurrence is first again", async () => {
+  it("resetFirstWarnings does not change behaviour: every violation is still posted", async () => {
     const { result } = renderHook(() => useMalpracticeCoordinator(defaultOptions), {
       wrapper: makeWrapper(store),
     });
 
-    // First occurrence
     await act(async () => {
       await result.current.flagViolation({ type: "multiple_faces" });
     });
-    expect(mockPost).not.toHaveBeenCalled();
+    expect(mockPost).toHaveBeenCalledTimes(1);
 
-    // Reset
     act(() => {
       result.current.resetFirstWarnings();
     });
 
-    // After reset, next occurrence is first again → no POST
     await act(async () => {
       await result.current.flagViolation({ type: "multiple_faces" });
     });
-    expect(mockPost).not.toHaveBeenCalled();
+    expect(mockPost).toHaveBeenCalledTimes(2);
   });
 
   it("includes description in POST payload when provided", async () => {
@@ -257,8 +249,8 @@ describe("useMalpracticeCoordinator", () => {
     expect(postedData.get("description")).toBe("Developer tools opened");
   });
 
-  it("all two-strike types skip POST on first occurrence", async () => {
-    const twoStrikeTypes = [
+  it("audio and video violation types are posted on first occurrence", async () => {
+    const types = [
       "face_absence",
       "multiple_faces",
       "eye_direction",
@@ -267,7 +259,7 @@ describe("useMalpracticeCoordinator", () => {
       "background_noise",
     ] as const;
 
-    for (const type of twoStrikeTypes) {
+    for (const type of types) {
       const localStore = makeStore();
       const { result } = renderHook(() => useMalpracticeCoordinator(defaultOptions), {
         wrapper: makeWrapper(localStore),
@@ -275,7 +267,7 @@ describe("useMalpracticeCoordinator", () => {
       await act(async () => {
         await result.current.flagViolation({ type });
       });
-      expect(mockPost).not.toHaveBeenCalled();
+      expect(mockPost).toHaveBeenCalledOnce();
       mockPost.mockClear();
     }
   });

@@ -7,7 +7,7 @@
  *
  * Route tree used in tests:
  *   /admin/login  → AdminLoginPage (component under test)
- *   /question-bank → <div>Question Bank</div>   (redirect target)
+ *   /               → <div>Home</div>   (redirect target)
  *
  * All user interactions use @testing-library/user-event v14 (userEvent.setup).
  */
@@ -55,7 +55,7 @@ function setup(preloadedState: Record<string, unknown> = {}) {
   const result = renderWithProviders(
     <Routes>
       <Route path="/admin/login" element={<AdminLoginPage />} />
-      <Route path="/question-bank" element={<div>Question Bank</div>} />
+      <Route path="/" element={<div>Home</div>} />
     </Routes>,
     {
       preloadedState,
@@ -239,7 +239,7 @@ describe("AdminLoginPage", () => {
       });
     });
 
-    it("navigates to /question-bank after a successful admin login", async () => {
+    it("navigates to the home route after a successful admin login", async () => {
       const admin = makeAdminUser();
       mockPost.mockResolvedValueOnce({ data: { data: makeAuthPayload(admin) } });
 
@@ -252,7 +252,7 @@ describe("AdminLoginPage", () => {
       await user.click(screen.getByRole("button", { name: /sign in/i }));
 
       await waitFor(() => {
-        expect(screen.getByText("Question Bank")).toBeInTheDocument();
+        expect(screen.getByText("Home")).toBeInTheDocument();
       });
     });
   });
@@ -260,18 +260,18 @@ describe("AdminLoginPage", () => {
   // ── Authentication redirect ────────────────────────────────────────────────
 
   describe("Authentication redirect", () => {
-    it("redirects to /question-bank immediately when already authenticated as admin", () => {
+    it("redirects to the home route immediately when already authenticated as admin", () => {
       setup({
         auth: makeAuthState({ isAuthenticated: true, user: makeAdminUser() }),
       });
-      expect(screen.getByText("Question Bank")).toBeInTheDocument();
+      expect(screen.getByText("Home")).toBeInTheDocument();
     });
 
-    it("redirects to /question-bank when already authenticated as super_admin", () => {
+    it("redirects to the home route when already authenticated as super_admin", () => {
       setup({
         auth: makeAuthState({ isAuthenticated: true, user: makeSuperAdminUser() }),
       });
-      expect(screen.getByText("Question Bank")).toBeInTheDocument();
+      expect(screen.getByText("Home")).toBeInTheDocument();
     });
 
     it("stays on the login page when not authenticated", () => {

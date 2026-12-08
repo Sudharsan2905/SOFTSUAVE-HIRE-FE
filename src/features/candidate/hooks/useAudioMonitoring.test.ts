@@ -118,7 +118,9 @@ describe("useAudioMonitoring", () => {
     );
     // eslint-disable-next-line @typescript-eslint/no-empty-function
     await act(async () => {});
-    expect(getUserMedia).toHaveBeenCalledWith({ audio: true });
+    expect(getUserMedia).toHaveBeenCalledWith({
+      audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false },
+    });
     unmount();
   });
 

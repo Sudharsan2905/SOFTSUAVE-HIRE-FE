@@ -145,24 +145,24 @@ describe("Sidebar", () => {
     expect(screen.queryByText("Candidate Results")).not.toBeInTheDocument();
   });
 
-  it("renders Users link for super admin", () => {
+  it("renders Administrators link for super admin", () => {
     renderWithProviders(<Sidebar />, {
       preloadedState: {
         auth: makeAuthState(makeSuperAdminUser()),
         workspace: { activeWorkspace: workspace, workspaces: [workspace] },
       },
     });
-    expect(screen.getByText("Users")).toBeInTheDocument();
+    expect(screen.getByText("Administrators")).toBeInTheDocument();
   });
 
-  it("does not render Users link for regular admin", () => {
+  it("does not render Administrators link for regular admin", () => {
     renderWithProviders(<Sidebar />, {
       preloadedState: {
         auth: makeAuthState(makeAdminUser()),
         workspace: { activeWorkspace: workspace, workspaces: [workspace] },
       },
     });
-    expect(screen.queryByText("Users")).not.toBeInTheDocument();
+    expect(screen.queryByText("Administrators")).not.toBeInTheDocument();
   });
 
   it("shows Collapse sidebar button when expanded", () => {

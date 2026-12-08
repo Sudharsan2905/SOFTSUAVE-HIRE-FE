@@ -1,11 +1,20 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { renderHook } from "@testing-library/react";
+import { renderHook, act } from "@testing-library/react";
 import { useRef } from "react";
 import { useTabMonitoring } from "./useTabMonitoring";
 import { fireEvent } from "@testing-library/dom";
 
 const TAB_SWITCH_GRACE_MS = 1_000;
-const _VIOLATION_LOCK_MS = 1_000;
+
+// performance.now() is what the hook's violation lock reads. Drive it together with the
+// fake timers so "time passing" is consistent for both.
+let clock = 0;
+function advance(ms: number) {
+  clock += ms;
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+}
 
 function setup(enabled = true, examActive = true, permissionFlowActive = false) {
   const onTabSwitch = vi.fn();
@@ -27,45 +36,49 @@ function setup(enabled = true, examActive = true, permissionFlowActive = false) 
   return { onTabSwitch, onFocusViolation, result, unmount };
 }
 
-function fireVisibilityHidden() {
-  Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+function setVisibility(state: "hidden" | "visible") {
+  Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
   document.dispatchEvent(new Event("visibilitychange"));
 }
 
-function fireVisibilityVisible() {
-  Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
-  document.dispatchEvent(new Event("visibilitychange"));
+function setFullscreen(on: boolean) {
+  Object.defineProperty(document, "fullscreenElement", {
+    value: on ? document.documentElement : null,
+    configurable: true,
+  });
 }
 
 describe("useTabMonitoring", () => {
   beforeEach(() => {
-    vi.spyOn(performance, "now").mockReturnValue(0);
+    clock = 10_000; // well past the violation lock window
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.spyOn(performance, "now").mockImplementation(() => clock);
+    setFullscreen(false);
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    setFullscreen(false);
   });
 
   it("does not fire when enabled=false", () => {
     const { onTabSwitch, unmount } = setup(false);
 
-    vi.spyOn(performance, "now").mockReturnValue(0);
-    fireVisibilityHidden();
-    vi.spyOn(performance, "now").mockReturnValue(TAB_SWITCH_GRACE_MS + 100);
-    fireVisibilityVisible();
+    setVisibility("hidden");
+    advance(TAB_SWITCH_GRACE_MS + 500);
+    setVisibility("visible");
 
     expect(onTabSwitch).not.toHaveBeenCalled();
     unmount();
   });
 
-  it("fires a violation when tab is hidden longer than grace period", () => {
+  it("fires a violation when the tab stays hidden longer than the grace period", () => {
     const { onTabSwitch, unmount } = setup();
 
-    vi.spyOn(performance, "now").mockReturnValue(0);
-    fireVisibilityHidden();
-    vi.spyOn(performance, "now").mockReturnValue(TAB_SWITCH_GRACE_MS + 500);
-    fireVisibilityVisible();
+    setVisibility("hidden");
+    advance(TAB_SWITCH_GRACE_MS + 100);
 
     expect(onTabSwitch).toHaveBeenCalledTimes(1);
     expect(onTabSwitch).toHaveBeenCalledWith(
@@ -74,25 +87,43 @@ describe("useTabMonitoring", () => {
     unmount();
   });
 
-  it("does NOT fire when tab is hidden within the grace period", () => {
+  it("does NOT fire when the tab comes back within the grace period", () => {
     const { onTabSwitch, unmount } = setup();
 
-    vi.spyOn(performance, "now").mockReturnValue(0);
-    fireVisibilityHidden();
-    vi.spyOn(performance, "now").mockReturnValue(500);
-    fireVisibilityVisible();
+    setVisibility("hidden");
+    advance(500);
+    setVisibility("visible");
+    advance(TAB_SWITCH_GRACE_MS * 2);
 
     expect(onTabSwitch).not.toHaveBeenCalled();
     unmount();
   });
 
-  it("does NOT fire when exam is not active", () => {
+  it("counts repeated quick switches as one violation after the third", () => {
+    const { onTabSwitch, unmount } = setup();
+
+    for (let i = 0; i < 2; i += 1) {
+      setVisibility("hidden");
+      advance(200);
+      setVisibility("visible");
+      advance(200);
+    }
+    expect(onTabSwitch).not.toHaveBeenCalled();
+
+    setVisibility("hidden");
+    advance(200);
+    setVisibility("visible");
+
+    expect(onTabSwitch).toHaveBeenCalledTimes(1);
+    expect(onTabSwitch).toHaveBeenCalledWith(expect.stringContaining("repeatedly switched"));
+    unmount();
+  });
+
+  it("does NOT fire when the exam is not active", () => {
     const { onTabSwitch, unmount } = setup(true, false);
 
-    vi.spyOn(performance, "now").mockReturnValue(0);
-    fireVisibilityHidden();
-    vi.spyOn(performance, "now").mockReturnValue(TAB_SWITCH_GRACE_MS + 500);
-    fireVisibilityVisible();
+    setVisibility("hidden");
+    advance(TAB_SWITCH_GRACE_MS + 500);
 
     expect(onTabSwitch).not.toHaveBeenCalled();
     unmount();
@@ -101,80 +132,64 @@ describe("useTabMonitoring", () => {
   it("does NOT fire during a permission flow", () => {
     const { onTabSwitch, unmount } = setup(true, true, true);
 
-    vi.spyOn(performance, "now").mockReturnValue(0);
-    fireVisibilityHidden();
-    vi.spyOn(performance, "now").mockReturnValue(TAB_SWITCH_GRACE_MS + 500);
-    fireVisibilityVisible();
+    setVisibility("hidden");
+    advance(TAB_SWITCH_GRACE_MS + 500);
 
     expect(onTabSwitch).not.toHaveBeenCalled();
     unmount();
   });
 
-  it("respects the violation lock — ignores second violation within lock period", () => {
-    const { onTabSwitch, unmount } = setup();
+  it("fires a focus violation when the window loses focus in fullscreen", () => {
+    const { onFocusViolation, onTabSwitch, unmount } = setup();
+    setFullscreen(true);
 
-    // First violation: hidden at t=0, visible at t=1500 (exceeds grace of 1000ms)
-    // lastViolationRef is set to 1500
-    vi.spyOn(performance, "now").mockReturnValue(0);
-    fireVisibilityHidden();
-    vi.spyOn(performance, "now").mockReturnValue(1500);
-    fireVisibilityVisible();
-    expect(onTabSwitch).toHaveBeenCalledTimes(1);
-
-    // Second hide/show: hidden at t=2000, visible at t=3400
-    // Duration = 1400ms > grace. But t=3400 - lastViolation=1500 = 1900ms.
-    // VIOLATION_LOCK_MS = 1000, so 1900 > 1000 — this WOULD fire again.
-    // To stay within the lock, set visible time so that now - 1500 <= 1000 (i.e. now <= 2500)
-    vi.spyOn(performance, "now").mockReturnValue(2000);
-    fireVisibilityHidden();
-    // Return at t=2400 (duration=400ms < grace of 1000ms) → no violation because duration ≤ grace
-    vi.spyOn(performance, "now").mockReturnValue(2400);
-    fireVisibilityVisible();
-    expect(onTabSwitch).toHaveBeenCalledTimes(1);
-
-    // Third hide/show at t=3000 → visible at t=4500. Duration=1500>grace. But now=4500, lastViolation=1500, diff=3000>1000 → fires
-    vi.spyOn(performance, "now").mockReturnValue(3000);
-    fireVisibilityHidden();
-    // Set visible within lock: now=4000, lastViolation=1500, diff=2500>1000 → still fires
-    // Actually to test the lock: second hide at t=1600 right after first violation at t=1500
-    // visible at t=1600 + 1001 = 2601: duration=1001>grace, but now=2601-1500=1101>1000 → fires
-    // Let's reset and redo this with tighter timing
-
-    unmount();
-  });
-
-  it("ignores second violation when it falls within the VIOLATION_LOCK_MS window", () => {
-    const { onTabSwitch, unmount } = setup();
-
-    // First violation: hidden at t=0, visible at t=1500 → lastViolation=1500
-    vi.spyOn(performance, "now").mockReturnValue(0);
-    fireVisibilityHidden();
-    vi.spyOn(performance, "now").mockReturnValue(1500);
-    fireVisibilityVisible();
-    expect(onTabSwitch).toHaveBeenCalledTimes(1);
-
-    // Second violation attempt: hidden at t=1600, visible at t=2700
-    // Duration = 1100ms > grace (1000ms). But now=2700, lastViolation=1500, diff=1200 > 1000 → fires
-    // To get locked, set visible at t=2499: diff=999 < 1000 → locked
-    vi.spyOn(performance, "now").mockReturnValue(1600);
-    fireVisibilityHidden();
-    vi.spyOn(performance, "now").mockReturnValue(2499); // 2499-1500=999 < VIOLATION_LOCK_MS (1000)
-    fireVisibilityVisible();
-    // duration = 2499-1600 = 899ms ≤ grace (1000ms) → won't fire anyway due to grace check
-    expect(onTabSwitch).toHaveBeenCalledTimes(1);
-
-    unmount();
-  });
-
-  it("fires via window blur/focus events as well", () => {
-    const { onFocusViolation, unmount } = setup();
-
-    vi.spyOn(performance, "now").mockReturnValue(0);
     fireEvent.blur(globalThis as unknown as Window);
-    vi.spyOn(performance, "now").mockReturnValue(TAB_SWITCH_GRACE_MS + 500);
-    fireEvent.focus(globalThis as unknown as Window);
+    advance(TAB_SWITCH_GRACE_MS + 100);
 
     expect(onFocusViolation).toHaveBeenCalledTimes(1);
+    expect(onTabSwitch).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it("ignores focus loss when the page is not in fullscreen", () => {
+    const { onFocusViolation, unmount } = setup();
+
+    fireEvent.blur(globalThis as unknown as Window);
+    advance(TAB_SWITCH_GRACE_MS + 100);
+
+    expect(onFocusViolation).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it("does NOT fire a focus violation when focus returns within the grace period", () => {
+    const { onFocusViolation, unmount } = setup();
+    setFullscreen(true);
+
+    fireEvent.blur(globalThis as unknown as Window);
+    advance(400);
+    fireEvent.focus(globalThis as unknown as Window);
+    advance(TAB_SWITCH_GRACE_MS * 2);
+
+    expect(onFocusViolation).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it("suppresses a second violation that lands inside the violation lock", () => {
+    const { onTabSwitch, onFocusViolation, unmount } = setup();
+    setFullscreen(true);
+
+    // Tab switch fires at the end of its grace period (lock starts there).
+    setVisibility("hidden");
+    advance(TAB_SWITCH_GRACE_MS + 100);
+    expect(onTabSwitch).toHaveBeenCalledTimes(1);
+
+    // Back on the page, then a blur whose grace period ends exactly one lock window
+    // after the tab-switch violation: it must be swallowed.
+    setVisibility("visible");
+    fireEvent.blur(globalThis as unknown as Window);
+    advance(TAB_SWITCH_GRACE_MS);
+
+    expect(onFocusViolation).not.toHaveBeenCalled();
     unmount();
   });
 
