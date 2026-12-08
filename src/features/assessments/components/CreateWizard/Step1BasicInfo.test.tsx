@@ -165,11 +165,10 @@ describe("Step1BasicInfo", () => {
     await user.click(screen.getByRole("button", { name: /add round/i }));
     expect(screen.getByText("Round 3")).toBeInTheDocument();
 
-    // Remove buttons are icon-only buttons that appear once per round when there is more
-    // than one round. Select them by their own class: other icon-only buttons (date
-    // pickers etc.) are on the page too.
-    const removeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).filter(
-      (b) => /removeBtn/.test(b.className)
+    // Remove buttons are icon-only buttons (no text) that appear once per round
+    // when there is more than one round.
+    const removeButtons = Array.from(document.querySelectorAll("button")).filter(
+      (b) => b.textContent?.trim() === "" && b.querySelector("svg")
     );
     expect(removeButtons.length).toBe(3);
     // Remove the first round's delete button

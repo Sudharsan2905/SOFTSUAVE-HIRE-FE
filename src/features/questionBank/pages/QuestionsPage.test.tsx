@@ -819,7 +819,7 @@ describe("QuestionsPage", () => {
       await waitFor(() => expect(screen.getByTestId("header-actions")).toBeInTheDocument());
       await user.click(within(screen.getByTestId("header-actions")).getByText(/excel import/i));
       await waitFor(() => expect(screen.getByTestId("modal")).toBeInTheDocument());
-      expect(screen.getByTestId("modal-title")).toHaveTextContent(/import questions/i);
+      expect(screen.getByTestId("modal-title")).toHaveTextContent(/excel import/i);
     });
 
     it("disables the Next: Map Columns button when no file is selected", async () => {
