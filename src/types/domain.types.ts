@@ -137,6 +137,8 @@ export interface MalpracticeEvent {
   screen_video_url: string | null;
   audio_clip_url: string | null;
   is_terminal: boolean;
+  /** false for video/noise events: recorded for admins but not counted toward the 3-strike limit. */
+  counted?: boolean;
 }
 
 export interface RoundData {
@@ -170,6 +172,8 @@ export interface Submission {
   is_malpractice: boolean;
   malpractice_data: MalpracticeEvent[];
   malpractice_count: number;
+  /** Admin-only tally of every recorded violation, including evidence-only video/noise ones. */
+  violation_summary?: { total: number; counted: number; video: number; noise: number };
   malpractice_reason?: string;
   reaccess_count: number;
   started_at: string;

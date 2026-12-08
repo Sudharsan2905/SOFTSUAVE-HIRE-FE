@@ -26,6 +26,13 @@ vi.mock("react-hot-toast", () => ({
 vi.mock("@/constants/api", () => ({
   API_ENDPOINTS: {
     ASSESSMENTS: {
+      BY_ID: (wsId: string, aId: string) => `/workspaces/${wsId}/assessments/${aId}`,
+      PERMANENT_RESTRICTION: (wsId: string, aId: string) =>
+        `/workspaces/${wsId}/assessments/${aId}/permanent-restriction`,
+      MAIL_SENDER: (wsId: string, aId: string) =>
+        `/workspaces/${wsId}/assessments/${aId}/mail-sender`,
+      SEND_INVITE: (wsId: string, aId: string) =>
+        `/workspaces/${wsId}/assessments/${aId}/send-invite`,
       SHARES: (wsId: string, aId: string) => `/workspaces/${wsId}/assessments/${aId}/shares`,
       SHARE_BY_ID: (wsId: string, aId: string, sId: string) =>
         `/workspaces/${wsId}/assessments/${aId}/shares/${sId}`,

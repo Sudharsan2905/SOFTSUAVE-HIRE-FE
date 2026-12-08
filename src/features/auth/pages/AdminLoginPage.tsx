@@ -109,8 +109,12 @@ export default function AdminLoginPage() {
   });
 
   useEffect(() => {
-    const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.SUPER_ADMIN;
-    if (isAuthenticated && isAdmin) navigate(ROUTES.ADMIN.QUESTION_BANK, { replace: true });
+    const isStaff =
+      user?.role === UserRole.ADMIN ||
+      user?.role === UserRole.SUPER_ADMIN ||
+      user?.role === UserRole.INTERVIEWER;
+    // ROOT resolves to the Assessments tab of the active workspace.
+    if (isAuthenticated && isStaff) navigate(ROUTES.ROOT, { replace: true });
   }, [isAuthenticated, navigate, user]);
 
   const handleErpLogin = () => {

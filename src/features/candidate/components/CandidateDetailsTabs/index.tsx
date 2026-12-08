@@ -1,3 +1,5 @@
+import { useAppSelector } from "@/store";
+import { UserRole } from "@/constants/enums";
 import { memo, useCallback, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import styles from "./CandidateDetailsTabs.module.css";
 import { Button } from "@/components/ui/Button";
@@ -157,6 +159,7 @@ function StatusSummary({
 }: Readonly<StatusSummaryProps>) {
   const statusLabel = getStatusLabel(data.status);
   const status = data.status;
+  const isInterviewer = useAppSelector((s) => s.auth.user?.role === UserRole.INTERVIEWER);
 
   const [resuming, setResuming] = useState(false);
   const [terminating, setTerminating] = useState(false);
@@ -559,37 +562,40 @@ function StatusSummary({
         </div>
       )}
 
-      <div className={styles.statusActions}>
-        {(status === "completed" || status === "malpractice" || status === "terminated") && (
-          <Button
-            variant="secondary"
-            leftIcon={<IconRefresh size={16} />}
-            onClick={openReaccessModal}
-          >
-            Re-access
-          </Button>
-        )}
-        {status === "on_hold" && (
-          <Button
-            variant="primary"
-            leftIcon={<IconPlay size={16} />}
-            onClick={() => void handleResume()}
-            isLoading={resuming}
-          >
-            Resume
-          </Button>
-        )}
-        {(status === "in_progress" || status === "pending") && (
-          <Button
-            variant="danger"
-            leftIcon={<IconPower size={16} />}
-            onClick={() => void handleTerminate()}
-            isLoading={terminating}
-          >
-            Terminate
-          </Button>
-        )}
-      </div>
+      {/* View-only interviewers get no re-access / resume / terminate actions. */}
+      {!isInterviewer && (
+        <div className={styles.statusActions}>
+          {(status === "completed" || status === "malpractice" || status === "terminated") && (
+            <Button
+              variant="secondary"
+              leftIcon={<IconRefresh size={16} />}
+              onClick={openReaccessModal}
+            >
+              Re-access
+            </Button>
+          )}
+          {status === "on_hold" && (
+            <Button
+              variant="primary"
+              leftIcon={<IconPlay size={16} />}
+              onClick={() => void handleResume()}
+              isLoading={resuming}
+            >
+              Resume
+            </Button>
+          )}
+          {(status === "in_progress" || status === "pending") && (
+            <Button
+              variant="danger"
+              leftIcon={<IconPower size={16} />}
+              onClick={() => void handleTerminate()}
+              isLoading={terminating}
+            >
+              Terminate
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* Re-access Modal */}
       <Modal
@@ -1047,6 +1053,11 @@ function MalpracticeTab({ events }: Readonly<{ events: MalpracticeEvent[] }>) {
                       <meta.Icon size={16} />
                       {label}
                     </span>
+                    {event.counted === false && (
+                      <div className={styles.mpEmpty} title="Recorded as evidence only">
+                        Not counted toward limit
+                      </div>
+                    )}
                   </td>
                   <td className={styles.mpDesc}>{description}</td>
                   <td>

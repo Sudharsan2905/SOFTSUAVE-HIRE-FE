@@ -34,6 +34,7 @@ import { ASSESSMENT_SUCCESS, ASSESSMENT_ERRORS } from "@/features/assessments/co
 import type { AssessmentDraft } from "@/features/assessments/types";
 import { CreateAssessmentWizard } from "../components/CreateWizard/WizardContainer";
 import { AssessmentCard } from "../components/AssessmentCard";
+import { AssignInterviewersModal } from "../components/AssignInterviewersModal";
 import { useAppSelector } from "@/store";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -143,6 +144,8 @@ interface ListContentProps {
   onEdit: (a: Assessment) => void;
   onClone: (a: Assessment) => void;
   onDeleteRequest: (a: Assessment) => void;
+  canManage: boolean;
+  onAssign: (a: Assessment) => void;
 }
 
 function AssessmentListContent({
@@ -158,6 +161,8 @@ function AssessmentListContent({
   onEdit,
   onClone,
   onDeleteRequest,
+  canManage,
+  onAssign,
 }: Readonly<ListContentProps>) {
   if (isLoading) {
     return (
@@ -170,10 +175,12 @@ function AssessmentListContent({
     return (
       <div className={styles.empty}>
         <IconAssessment size={48} color="var(--text-tertiary)" />
-        <p>No assessments yet</p>
-        <Button leftIcon={<IconPlus size={15} />} onClick={onCreateClick}>
-          Create Assessment
-        </Button>
+        <p>{canManage ? "No assessments yet" : "No assessments have been assigned to you yet"}</p>
+        {canManage && (
+          <Button leftIcon={<IconPlus size={15} />} onClick={onCreateClick}>
+            Create Assessment
+          </Button>
+        )}
       </div>
     );
   }
@@ -189,6 +196,8 @@ function AssessmentListContent({
             onEdit={onEdit}
             onClone={onClone}
             onDelete={onDeleteRequest}
+            canManage={canManage}
+            onAssign={onAssign}
           />
         ))}
       </div>
@@ -211,6 +220,8 @@ export default function AssessmentsPage() {
   const { activeWorkspace, workspaces: allWorkspaces } = useAppSelector((s) => s.workspace);
   const user = useAppSelector((s) => s.auth.user);
   const isSuperAdmin = user?.role === UserRole.SUPER_ADMIN;
+  const isInterviewer = user?.role === UserRole.INTERVIEWER;
+  const [assignTarget, setAssignTarget] = useState<Assessment | null>(null);
 
   // ── List state ──────────────────────────────────────────────────────────────
   const [assessments, setAssessments] = useState<Assessment[]>([]);
@@ -257,7 +268,8 @@ export default function AssessmentsPage() {
   // ── Data fetching ────────────────────────────────────────────────────────────
 
   const fetchStats = useCallback(async () => {
-    if (!workspaceId) return;
+    // Dashboard counts are an admin-only endpoint.
+    if (!workspaceId || isInterviewer) return;
     try {
       const { data } = await api.get(API_ENDPOINTS.ASSESSMENTS.STATS(workspaceId));
       setStats({ ...STATS_DEFAULT, ...data.data });
@@ -265,7 +277,7 @@ export default function AssessmentsPage() {
     } catch {
       // stats are decorative — fail silently
     }
-  }, [workspaceId]);
+  }, [workspaceId, isInterviewer]);
 
   const fetchAssessments = useCallback(async () => {
     if (!workspaceId) return;
@@ -421,7 +433,7 @@ export default function AssessmentsPage() {
         title="Assessments"
         subtitle="Create and monitor AI-powered hiring assessments"
         actions={
-          activeWorkspace ? (
+          activeWorkspace && !isInterviewer ? (
             <Button
               leftIcon={<IconPlus size={16} />}
               onClick={() => {
@@ -442,95 +454,99 @@ export default function AssessmentsPage() {
       {activeWorkspace ? (
         <>
           {/* ── Analytics Stats ─────────────────────────────────────────── */}
-          <div className={styles.statsGrid}>
-            {/* Total Assessments */}
-            <div className={styles.statCard}>
-              <div className={styles.statCardTop}>
-                <div
-                  className={styles.statCardIcon}
-                  style={{ background: "rgba(108,99,255,0.09)", color: "var(--primary-600)" }}
-                >
-                  <IconListCheck size={30} />
+          {!isInterviewer && (
+            <div className={styles.statsGrid}>
+              {/* Total Assessments */}
+              <div className={styles.statCard}>
+                <div className={styles.statCardTop}>
+                  <div
+                    className={styles.statCardIcon}
+                    style={{ background: "rgba(108,99,255,0.09)", color: "var(--primary-600)" }}
+                  >
+                    <IconListCheck size={30} />
+                  </div>
+                  <span className={styles.statCardValue}>{statsLoaded ? animTotal : "—"}</span>
                 </div>
-                <span className={styles.statCardValue}>{statsLoaded ? animTotal : "—"}</span>
-              </div>
-              <div className={styles.statCardBottom}>
-                <span className={styles.statCardLabel}>Total Assessments</span>
-              </div>
-            </div>
-
-            {/* Active Right Now */}
-            <div className={styles.statCard}>
-              <div className={styles.statCardTop}>
-                <div
-                  className={styles.statCardIcon}
-                  style={{ background: "rgba(22,199,132,0.1)", color: "#0b7a52" }}
-                >
-                  <IconCircleCheck size={30} />
+                <div className={styles.statCardBottom}>
+                  <span className={styles.statCardLabel}>Total Assessments</span>
                 </div>
-                <span className={styles.statCardValue}>{statsLoaded ? animActiveNow : "—"}</span>
               </div>
-              <div className={styles.statCardBottom}>
-                <span className={styles.statCardLabel}>Active Right Now</span>
-                <span className={styles.statCardLiveBadge}>Live</span>
-              </div>
-            </div>
 
-            {/* Submissions (30d) */}
-            <div className={styles.statCard}>
-              <div className={styles.statCardTop}>
-                <div
-                  className={styles.statCardIcon}
-                  style={{ background: "rgba(255,107,44,0.09)", color: "#cc4f15" }}
-                >
-                  <IconUsersGroup size={30} />
+              {/* Active Right Now */}
+              <div className={styles.statCard}>
+                <div className={styles.statCardTop}>
+                  <div
+                    className={styles.statCardIcon}
+                    style={{ background: "rgba(22,199,132,0.1)", color: "#0b7a52" }}
+                  >
+                    <IconCircleCheck size={30} />
+                  </div>
+                  <span className={styles.statCardValue}>{statsLoaded ? animActiveNow : "—"}</span>
                 </div>
-                <span className={styles.statCardValue}>{statsLoaded ? animSubmissions : "—"}</span>
+                <div className={styles.statCardBottom}>
+                  <span className={styles.statCardLabel}>Active Right Now</span>
+                  <span className={styles.statCardLiveBadge}>Live</span>
+                </div>
               </div>
-              <div className={styles.statCardBottom}>
-                <span className={styles.statCardLabel}>Submissions (30d)</span>
-              </div>
-            </div>
 
-            {/* Avg. Completion */}
-            <div className={styles.statCard}>
-              <div className={styles.statCardTop}>
-                <svg
-                  width="52"
-                  height="52"
-                  viewBox="0 0 56 56"
-                  style={{ flexShrink: 0, marginLeft: -2 }}
-                >
-                  <circle
-                    cx="28"
-                    cy="28"
-                    r="22"
-                    fill="none"
-                    stroke="var(--border-default)"
-                    strokeWidth="3.5"
-                  />
-                  <circle
-                    cx="28"
-                    cy="28"
-                    r="22"
-                    fill="none"
-                    stroke="var(--primary-600)"
-                    strokeWidth="3.5"
-                    strokeDasharray={completionDash}
-                    strokeLinecap="round"
-                    transform="rotate(-90 28 28)"
-                    style={{ transition: "stroke-dasharray 0.4s ease" }}
-                  />
-                </svg>
-                <span className={styles.statCardValue}>
-                  {statsLoaded ? `${animCompletion}%` : "—"}
-                </span>
+              {/* Submissions (30d) */}
+              <div className={styles.statCard}>
+                <div className={styles.statCardTop}>
+                  <div
+                    className={styles.statCardIcon}
+                    style={{ background: "rgba(255,107,44,0.09)", color: "#cc4f15" }}
+                  >
+                    <IconUsersGroup size={30} />
+                  </div>
+                  <span className={styles.statCardValue}>
+                    {statsLoaded ? animSubmissions : "—"}
+                  </span>
+                </div>
+                <div className={styles.statCardBottom}>
+                  <span className={styles.statCardLabel}>Submissions (30d)</span>
+                </div>
               </div>
-              <div className={styles.statCardBottom}>
-                <span className={styles.statCardLabel}>Avg. Completion</span>
+
+              {/* Avg. Completion */}
+              <div className={styles.statCard}>
+                <div className={styles.statCardTop}>
+                  <svg
+                    width="52"
+                    height="52"
+                    viewBox="0 0 56 56"
+                    style={{ flexShrink: 0, marginLeft: -2 }}
+                  >
+                    <circle
+                      cx="28"
+                      cy="28"
+                      r="22"
+                      fill="none"
+                      stroke="var(--border-default)"
+                      strokeWidth="3.5"
+                    />
+                    <circle
+                      cx="28"
+                      cy="28"
+                      r="22"
+                      fill="none"
+                      stroke="var(--primary-600)"
+                      strokeWidth="3.5"
+                      strokeDasharray={completionDash}
+                      strokeLinecap="round"
+                      transform="rotate(-90 28 28)"
+                      style={{ transition: "stroke-dasharray 0.4s ease" }}
+                    />
+                  </svg>
+                  <span className={styles.statCardValue}>
+                    {statsLoaded ? `${animCompletion}%` : "—"}
+                  </span>
+                </div>
+                <div className={styles.statCardBottom}>
+                  <span className={styles.statCardLabel}>Avg. Completion</span>
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
           {/* ── Section Wrapper: filter header + cards ──────────────────── */}
           <div className={styles.sectionWrapper}>
@@ -593,12 +609,23 @@ export default function AssessmentsPage() {
                 onEdit={handleEditClick}
                 onClone={handleCloneClick}
                 onDeleteRequest={handleDeleteRequest}
+                canManage={!isInterviewer}
+                onAssign={setAssignTarget}
               />
             </div>
           </div>
         </>
       ) : (
         <NoWorkspaceState isSuperAdmin={isSuperAdmin} />
+      )}
+
+      {assignTarget && workspaceId && (
+        <AssignInterviewersModal
+          workspaceId={workspaceId}
+          assessmentId={assignTarget.id}
+          assessmentName={assignTarget.name}
+          onClose={() => setAssignTarget(null)}
+        />
       )}
 
       {/* ── Create / Clone Wizard ──────────────────────────────────────── */}

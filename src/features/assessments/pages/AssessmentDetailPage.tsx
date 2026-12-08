@@ -7,6 +7,8 @@ import styles from "./AssessmentDetailPage.module.css";
 import { Header } from "@/components/layout/Header";
 import { FilterBar } from "@/components/shared/FilterBar";
 import { Button } from "@/components/ui/Button";
+import { useAppSelector } from "@/store";
+import { UserRole } from "@/constants/enums";
 import { Pagination } from "@/components/ui/Pagination";
 import { Spinner } from "@/components/ui/Spinner";
 import { ResultBadge, StatusBadge } from "@/components/ui/Badge";
@@ -29,8 +31,10 @@ import {
   IconAlertTriangle,
   IconPlus,
   IconEdit,
+  IconUserCheck,
 } from "@/assets/icons";
 import { Modal } from "@/components/ui/Modal";
+import { AssignInterviewersModal } from "../components/AssignInterviewersModal";
 import { Input } from "@/components/ui/Input";
 import { Tooltip } from "@/components/ui/Tooltip";
 import type { DateRange } from "@/components/datetime/DateRangePicker";
@@ -172,6 +176,8 @@ function ScoreRing({ pct, roundsData }: Readonly<{ pct: number; roundsData?: Rou
 export default function AssessmentDetailPage() {
   const { workspaceId, id } = useParams<{ workspaceId: string; id: string }>();
   const navigate = useNavigate();
+  // Interviewers get a read-only view: no edit, share, batch, export or per-candidate actions.
+  const isInterviewer = useAppSelector((s) => s.auth.user?.role === UserRole.INTERVIEWER);
   const [submissions, setSubmissions] = useState<SubmissionWithCandidate[]>([]);
   const [meta, setMeta] = useState<PaginationMeta | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -193,6 +199,7 @@ export default function AssessmentDetailPage() {
   const [batchSubmitting, setBatchSubmitting] = useState(false);
   const [assessment, setAssessment] = useState<Assessment | null>(null);
   const [showSchedule, setShowSchedule] = useState(false);
+  const [showAssign, setShowAssign] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportType, setExportType] = useState("");
   const [dateRange, setDateRange] = useState<DateRange>({ from: "", to: "" });
@@ -536,6 +543,7 @@ export default function AssessmentDetailPage() {
                 <th>Result</th>
                 <th>Round</th>
                 <th>Malpractice</th>
+                <th>Violations</th>
                 <th>Started</th>
                 <th style={{ textAlign: "right" }}>Actions</th>
               </tr>
@@ -584,6 +592,21 @@ export default function AssessmentDetailPage() {
                     >
                       {sub.malpractice_count ?? 0} / 3
                     </td>
+                    <td data-label="Violations" style={{ fontSize: 13 }}>
+                      {/* Video and noise detections only (evidence-only, not counted toward the limit). */}
+                      <span style={{ display: "block", color: "var(--text-secondary)" }}>
+                        Video:{" "}
+                        <b style={{ color: "var(--text-primary)" }}>
+                          {sub.violation_summary?.video ?? 0}
+                        </b>
+                      </span>
+                      <span style={{ display: "block", color: "var(--text-secondary)" }}>
+                        Noise:{" "}
+                        <b style={{ color: "var(--text-primary)" }}>
+                          {sub.violation_summary?.noise ?? 0}
+                        </b>
+                      </span>
+                    </td>
                     <td
                       data-label="Started"
                       style={{ fontSize: 13, color: "var(--text-secondary)" }}
@@ -603,32 +626,34 @@ export default function AssessmentDetailPage() {
                             <IconEye size={14} />
                           </button>
                         </Tooltip>
-                        <button
-                          className={styles.actionBtn}
-                          aria-label="More options"
-                          aria-haspopup="true"
-                          aria-expanded={openMenuId === sub.id}
-                          disabled={actionLoading[sub.id]}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (openMenuId === sub.id) {
-                              setOpenMenuId(null);
-                              return;
-                            }
-                            const rect = e.currentTarget.getBoundingClientRect();
-                            setMenuPos({
-                              top: rect.bottom + 4,
-                              right: window.innerWidth - rect.right,
-                            });
-                            setOpenMenuId(sub.id);
-                          }}
-                        >
-                          {actionLoading[sub.id] ? (
-                            <Spinner size="sm" />
-                          ) : (
-                            <IconDotsVertical size={14} />
-                          )}
-                        </button>
+                        {!isInterviewer && (
+                          <button
+                            className={styles.actionBtn}
+                            aria-label="More options"
+                            aria-haspopup="true"
+                            aria-expanded={openMenuId === sub.id}
+                            disabled={actionLoading[sub.id]}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (openMenuId === sub.id) {
+                                setOpenMenuId(null);
+                                return;
+                              }
+                              const rect = e.currentTarget.getBoundingClientRect();
+                              setMenuPos({
+                                top: rect.bottom + 4,
+                                right: window.innerWidth - rect.right,
+                              });
+                              setOpenMenuId(sub.id);
+                            }}
+                          >
+                            {actionLoading[sub.id] ? (
+                              <Spinner size="sm" />
+                            ) : (
+                              <IconDotsVertical size={14} />
+                            )}
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -655,46 +680,57 @@ export default function AssessmentDetailPage() {
         title={assessmentName || "Assessment"}
         subtitle={`${meta?.total ?? 0} submissions`}
         actions={
-          <div className={styles.headerActions}>
-            <Button
-              variant="secondary"
-              leftIcon={<IconEdit size={14} />}
-              onClick={() => setShowEdit(true)}
-              disabled={!assessment}
-            >
-              Edit
-            </Button>
-            <Button
-              variant="secondary"
-              leftIcon={<IconPlus size={14} />}
-              onClick={() => setShowBatchModal(true)}
-              disabled={!assessment}
-            >
-              Create Batch
-            </Button>
-            <Select
-              value={exportType}
-              onChange={handleExportSelect}
-              options={EXPORT_OPTIONS}
-              placeholder={exporting ? "Exporting…" : "Export as CSV"}
-              leftIcon={exporting ? <Spinner size="sm" /> : <IconDownload size={16} />}
-              fullWidth={false}
-              hideArrow={true}
-              disabled={exporting}
-              style={{ minWidth: 145 }}
-            />
-            <Button
-              leftIcon={<IconShare size={14} />}
-              onClick={() => setShowSchedule(true)}
-              disabled={!assessment}
-              style={{
-                background: "linear-gradient(135deg, rgb(255, 107, 44) 0%, rgb(255, 138, 74) 100%)",
-                border: "none",
-              }}
-            >
-              Share
-            </Button>
-          </div>
+          !isInterviewer && (
+            <div className={styles.headerActions}>
+              <Button
+                variant="secondary"
+                leftIcon={<IconEdit size={14} />}
+                onClick={() => setShowEdit(true)}
+                disabled={!assessment}
+              >
+                Edit
+              </Button>
+              <Button
+                variant="secondary"
+                leftIcon={<IconUserCheck size={14} />}
+                onClick={() => setShowAssign(true)}
+                disabled={!assessment}
+              >
+                Assign
+              </Button>
+              <Button
+                variant="secondary"
+                leftIcon={<IconPlus size={14} />}
+                onClick={() => setShowBatchModal(true)}
+                disabled={!assessment}
+              >
+                Create Batch
+              </Button>
+              <Select
+                value={exportType}
+                onChange={handleExportSelect}
+                options={EXPORT_OPTIONS}
+                placeholder={exporting ? "Exporting…" : "Export as CSV"}
+                leftIcon={exporting ? <Spinner size="sm" /> : <IconDownload size={16} />}
+                fullWidth={false}
+                hideArrow={true}
+                disabled={exporting}
+                style={{ minWidth: 145 }}
+              />
+              <Button
+                leftIcon={<IconShare size={14} />}
+                onClick={() => setShowSchedule(true)}
+                disabled={!assessment}
+                style={{
+                  background:
+                    "linear-gradient(135deg, rgb(255, 107, 44) 0%, rgb(255, 138, 74) 100%)",
+                  border: "none",
+                }}
+              >
+                Share
+              </Button>
+            </div>
+          )
         }
       />
 
@@ -875,6 +911,15 @@ export default function AssessmentDetailPage() {
           </div>,
           document.body
         )}
+
+      {showAssign && assessment && (
+        <AssignInterviewersModal
+          workspaceId={workspaceId!}
+          assessmentId={assessment.id}
+          assessmentName={assessment.name}
+          onClose={() => setShowAssign(false)}
+        />
+      )}
 
       {showSchedule && assessment && (
         <ShareWizardModal

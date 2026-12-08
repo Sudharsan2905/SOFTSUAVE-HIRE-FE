@@ -15,6 +15,8 @@ import {
 import { CandidateDetailsTabs } from "@/features/candidate/components/CandidateDetailsTabs";
 import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/Button";
+import { useAppSelector } from "@/store";
+import { UserRole } from "@/constants/enums";
 import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { Spinner } from "@/components/ui/Spinner";
@@ -30,6 +32,7 @@ export default function CandidateDetailsPage() {
     candidateId: string;
   }>();
   const navigate = useNavigate();
+  const isInterviewer = useAppSelector((s) => s.auth.user?.role === UserRole.INTERVIEWER);
 
   const [data, setData] = useState<CandidateSubmissionDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -129,13 +132,15 @@ export default function CandidateDetailsPage() {
                 style={{ width: 190 }}
               />
             </div>
-            <Button
-              variant="danger"
-              leftIcon={<IconDelete size={14} />}
-              onClick={() => setShowDeleteModal(true)}
-            >
-              Delete Submission
-            </Button>
+            {!isInterviewer && (
+              <Button
+                variant="danger"
+                leftIcon={<IconDelete size={14} />}
+                onClick={() => setShowDeleteModal(true)}
+              >
+                Delete Submission
+              </Button>
+            )}
           </div>
         }
       />

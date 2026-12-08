@@ -500,6 +500,8 @@ export default function InstructionsPage() {
   const [checkingScreen, setCheckingScreen] = useState(false);
   const [cameraPreviewStream, setCameraPreviewStream] = useState<MediaStream | null>(null);
   const [showScreenInstructionModal, setShowScreenInstructionModal] = useState(false);
+  const [showHideBarModal, setShowHideBarModal] = useState(false);
+  const hideBarAckRef = useRef(false);
   const [networkStatus, setNetworkStatus] = useState<NetworkCheckStatus>("checking");
   const startingRef = useRef(false);
   const [accessRequest, setAccessRequest] = useState<AccessRequestState | null>(null);
@@ -642,6 +644,12 @@ export default function InstructionsPage() {
     }
     if (!isAssessmentReady(assessment, networkStatus, videoGranted, audioGranted, screenGranted)) {
       handleNotReadyError(networkStatus);
+      return;
+    }
+    // Clicking "Hide" on the browser's sharing bar moves focus away from the page, which would be
+    // flagged as a focus/tab-switch violation mid-test. Make the candidate do it now, before entry.
+    if (needsScreen && !hideBarAckRef.current) {
+      setShowHideBarModal(true);
       return;
     }
     startingRef.current = true;
@@ -875,6 +883,48 @@ export default function InstructionsPage() {
           </li>
           <li>
             3. Select your monitor and click <strong>Share</strong>.
+          </li>
+        </ol>
+      </Modal>
+
+      <Modal
+        isOpen={showHideBarModal}
+        onClose={() => setShowHideBarModal(false)}
+        title="Hide the Sharing Bar"
+        disableBackdropClose={true}
+        size="md"
+        footer={
+          <div style={{ display: "flex", gap: "12px", justifyContent: "flex-end" }}>
+            <Button variant="secondary" onClick={() => setShowHideBarModal(false)}>
+              Cancel
+            </Button>
+            <Button
+              leftIcon={<IconCheck size={16} />}
+              onClick={() => {
+                hideBarAckRef.current = true;
+                setShowHideBarModal(false);
+                void handleStart();
+              }}
+            >
+              I have clicked Hide, enter test
+            </Button>
+          </div>
+        }
+      >
+        <div className={styles.modalContent}>
+          <IconWarning size={50} />
+          <p className={styles.modalDesc}>
+            Your browser shows a bar saying the page is sharing your screen. Clicking{" "}
+            <strong>Hide</strong> on it during the test is treated as malpractice, so do it now.
+          </p>
+        </div>
+        <ol className={styles.modalSteps}>
+          <li>
+            1. Click <strong>Hide</strong> on the sharing bar at the bottom of your screen. Do not
+            click Stop sharing.
+          </li>
+          <li>
+            2. Come back to this page and click <strong>I have clicked Hide, enter test</strong>.
           </li>
         </ol>
       </Modal>
