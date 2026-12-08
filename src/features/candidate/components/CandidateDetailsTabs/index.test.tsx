@@ -220,13 +220,15 @@ describe("CandidateDetailsTabs", () => {
   describe("Overall tab", () => {
     it("shows the Over All card heading", () => {
       renderComponent();
-      // "Over All" appears in both the tab label and the card heading — use getAllByText
-      expect(screen.getAllByText("Over All").length).toBeGreaterThanOrEqual(2);
+      // The "Over All" tab label, with the "Assessment Overview" card inside it.
+      expect(screen.getByRole("tab", { name: /over all/i })).toBeInTheDocument();
+      expect(screen.getByText("Assessment Overview")).toBeInTheDocument();
     });
 
-    it("displays score", () => {
-      renderComponent(makeSubmissionDetail({ score: 42 }));
-      expect(screen.getByText("42")).toBeInTheDocument();
+    it("displays the score as a percentage", () => {
+      renderComponent(makeSubmissionDetail({ score: 42, percentage: 42 }));
+      expect(screen.getByText("Score")).toBeInTheDocument();
+      expect(screen.getByText("42%")).toBeInTheDocument();
     });
 
     it("displays percentage", () => {
@@ -246,8 +248,8 @@ describe("CandidateDetailsTabs", () => {
 
     it("shows dash for started_at when null", () => {
       renderComponent(makeSubmissionDetail({ started_at: null }));
-      // Both started and completed may show "-" — verify at least one is present
-      expect(screen.getAllByText("-").length).toBeGreaterThan(0);
+      // Missing dates render as an em dash.
+      expect(screen.getAllByText("—").length).toBeGreaterThan(0);
     });
 
     it("shows Re-access button for completed status", () => {
@@ -595,17 +597,38 @@ describe("CandidateDetailsTabs", () => {
 
     it("shows Correct badge for correct answers", () => {
       const data = makeSubmissionDetail({
-        rounds: [makeRoundResult({ question_answers: [makeQuestionAnswer({ is_correct: true })] })],
+        rounds: [
+          makeRoundResult({
+            is_validated: true,
+            question_answers: [makeQuestionAnswer({ is_correct: true })],
+          }),
+        ],
       });
       renderComponent(data);
       goToRoundsTab();
       expect(screen.getByText("Correct")).toBeInTheDocument();
     });
 
+    it("shows Not Validated instead of a correctness badge before validation", () => {
+      const data = makeSubmissionDetail({
+        rounds: [
+          makeRoundResult({
+            is_validated: false,
+            question_answers: [makeQuestionAnswer({ is_correct: true })],
+          }),
+        ],
+      });
+      renderComponent(data);
+      goToRoundsTab();
+      expect(screen.getByText("Not Validated")).toBeInTheDocument();
+      expect(screen.queryByText("Correct")).not.toBeInTheDocument();
+    });
+
     it("shows Incorrect badge for wrong answers", () => {
       const data = makeSubmissionDetail({
         rounds: [
           makeRoundResult({
+            is_validated: true,
             question_answers: [
               makeQuestionAnswer({ is_correct: false, candidate_answer: "opt-a" }),
             ],

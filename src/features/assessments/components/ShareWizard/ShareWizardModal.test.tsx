@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { ShareWizardModal } from "./ShareWizardModal";
@@ -522,9 +522,10 @@ describe("ShareWizardModal", () => {
     await user.click(screen.getByRole("tab", { name: /custom link/i }));
     // Screenshot options visible by default
     expect(screen.getByLabelText("Screenshot mode")).toBeInTheDocument();
-    // The 4th toggle is Screenshot Capture
-    const toggles = screen.getAllByTestId("skeu-toggle");
-    await user.click(toggles[3]);
+    // Find the Screenshot Capture row by its label: the toggle order has changed before.
+    const row = screen.getByText("Screenshot Capture").parentElement?.parentElement; // label -> meta -> row
+    expect(row).not.toBeNull();
+    await user.click(within(row as HTMLElement).getByTestId("skeu-toggle"));
     expect(screen.queryByLabelText("Screenshot mode")).not.toBeInTheDocument();
   });
 

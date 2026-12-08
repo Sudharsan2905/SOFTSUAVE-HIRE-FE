@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, waitFor, act } from "@testing-library/react";
+import { screen, waitFor, act, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@/test/utils";
 import { makeAuthState, makeCandidateUser } from "@/test/mocks";
@@ -53,7 +53,8 @@ const h = vi.hoisted(() => {
     },
     answerSync: {
       setAnswer: vi.fn(),
-      flushPending: vi.fn(),
+      // Resolves true: every answer is already saved, so submitting can go ahead.
+      flushPending: vi.fn(async () => true),
     },
     screenCapture: {
       captureFrame: vi.fn(async () => null),
@@ -200,6 +201,13 @@ vi.mock("@/components/ui/Modal", () => ({
         <div>{footer}</div>
       </div>
     ) : null,
+}));
+
+// jsdom reports a 0x0 screen, which the real check treats as a second display and blocks on.
+vi.mock("@/features/candidate/hooks/useMultiMonitorMonitoring", () => ({
+  detectMultipleMonitors: vi.fn().mockResolvedValue(false),
+  hasMultipleMonitors: vi.fn().mockReturnValue(false),
+  useMultiMonitorMonitoring: vi.fn(),
 }));
 
 // ─── Mock api / toast / utils ───────────────────────────────────────────────
@@ -504,6 +512,8 @@ describe("InterviewPage - submit flow", () => {
     await screen.findByText("What is 2+2?");
 
     await user.click(screen.getByRole("button", { name: "3" }));
+    // The last question is an essay: it needs the minimum length before the round can be submitted.
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "x".repeat(150) } });
     await user.click(screen.getByText("Submit Round"));
 
     // modal opens
@@ -512,7 +522,9 @@ describe("InterviewPage - submit flow", () => {
     await user.click(screen.getByRole("button", { name: "Submit" }));
 
     await waitFor(() =>
-      expect(mockPost).toHaveBeenCalledWith(expect.stringContaining("/finish-round"))
+      expect(mockPost).toHaveBeenCalledWith(expect.stringContaining("/finish-round"), {
+        round_number: 1,
+      })
     );
     await waitFor(() =>
       expect(mockNavigate).toHaveBeenCalledWith(
@@ -528,6 +540,8 @@ describe("InterviewPage - submit flow", () => {
     renderPage();
     await screen.findByText("What is 2+2?");
     await user.click(screen.getByRole("button", { name: "3" }));
+    // The last question is an essay: it needs the minimum length before the round can be submitted.
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "x".repeat(150) } });
     await user.click(screen.getByText("Submit Round"));
     expect(await screen.findByRole("dialog", { name: "Submit Round?" })).toBeInTheDocument();
     await user.click(screen.getByText("Review Answers"));

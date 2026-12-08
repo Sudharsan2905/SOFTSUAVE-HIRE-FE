@@ -124,10 +124,35 @@ describe("useVideoMonitoring", () => {
     expect(rafCallbacks.length).toBeGreaterThan(0);
   });
 
-  it("bails out of init when detector creation throws (no loop scheduled)", async () => {
+  it("falls back to the CPU delegate when GPU detector creation throws", async () => {
     createFromOptions.mockRejectedValueOnce(new Error("gpu unavailable"));
+    const onInitError = vi.fn();
+    renderHook(() =>
+      useVideoMonitoring({
+        enabled: true,
+        videoRef: makeVideoRef(),
+        onViolation: vi.fn(),
+        onInitError,
+      })
+    );
+
+    await act(async () => {
+      await flushInit();
+    });
+
+    expect(createFromOptions).toHaveBeenCalledTimes(2);
+    expect(onInitError).not.toHaveBeenCalled();
+    // CPU init succeeded, so the detection loop was scheduled.
+    expect(rafCallbacks).toHaveLength(1);
+  });
+
+  it("bails out of init and reports an error when both GPU and CPU creation throw", async () => {
+    createFromOptions.mockRejectedValue(new Error("detector unavailable"));
     const onViolation = vi.fn();
-    renderHook(() => useVideoMonitoring({ enabled: true, videoRef: makeVideoRef(), onViolation }));
+    const onInitError = vi.fn();
+    renderHook(() =>
+      useVideoMonitoring({ enabled: true, videoRef: makeVideoRef(), onViolation, onInitError })
+    );
 
     await act(async () => {
       await flushInit();
@@ -136,6 +161,7 @@ describe("useVideoMonitoring", () => {
     // init returned early before runDetectionLoop, so no frame was scheduled
     expect(rafCallbacks).toHaveLength(0);
     expect(onViolation).not.toHaveBeenCalled();
+    expect(onInitError).toHaveBeenCalledWith(expect.stringContaining("failed to load"));
   });
 
   it("updates faceCount and flags face_absence after the absence threshold", async () => {

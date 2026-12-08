@@ -89,7 +89,7 @@ beforeEach(() => {
 async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByPlaceholderText("John"), "John");
   await user.type(screen.getByPlaceholderText("john@email.com"), "john@test.com");
-  await user.type(screen.getByPlaceholderText("+91 9876543210"), "+919876543210");
+  await user.type(screen.getByPlaceholderText("9876543210"), "9876543210");
   await user.selectOptions(screen.getByTestId("gender-select"), "male");
   await user.type(screen.getByPlaceholderText("Min 8 characters"), "Password123!");
   await user.type(screen.getByPlaceholderText("Repeat password"), "Password123!");

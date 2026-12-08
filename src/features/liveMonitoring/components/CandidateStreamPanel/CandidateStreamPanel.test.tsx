@@ -248,7 +248,7 @@ describe("CandidateStreamPanel", () => {
         connectionError={null}
       />
     );
-    expect(screen.getByRole("button", { name: /view full screen/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /enter fullscreen/i })).toBeInTheDocument();
   });
 
   // 14 ────────────────────────────────────────────────────────────────────────
@@ -381,7 +381,7 @@ describe("CandidateStreamPanel", () => {
       />
     );
 
-    const fsBtn = screen.getByRole("button", { name: /view full screen/i });
+    const fsBtn = screen.getByRole("button", { name: /enter fullscreen/i });
 
     // Trigger fullscreen toggle — this calls exitFullscreen since fullscreenElement is set
     await userEvent.click(fsBtn);
