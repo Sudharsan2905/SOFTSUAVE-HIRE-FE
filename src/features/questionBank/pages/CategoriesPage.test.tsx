@@ -191,7 +191,8 @@ vi.mock("@/components/ui/Tooltip", () => ({
   Tooltip: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock("@/assets/icons", () => ({
+vi.mock("@/assets/icons", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/assets/icons")>()),
   IconPlus: () => <span data-testid="icon-plus" />,
   IconEdit: () => <span data-testid="icon-edit" />,
   IconDelete: () => <span data-testid="icon-delete" />,
